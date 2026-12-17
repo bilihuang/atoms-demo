@@ -6,10 +6,11 @@
 
 > 这是一个求职挑战交付物，不是 Atoms 官方产品。界面、文案与视觉均为独立设计，没有使用官方 logo、头像或素材。
 >
-> 当前状态：本地 P0 + P1-A、Neon 数据库迁移与真实 DeepSeek 一次端到端生成已验证；代码已推送到公开仓库。仅剩 Vercel 线上部署与最终验收，部署步骤见下文。
+> 当前状态：P0 + P1-A 已完整交付；代码已推送到公开仓库，Vercel + Neon 线上部署与线上浏览器验收已通过。
 
 - 代码仓库：<https://github.com/bilihuang/atoms-demo>
-- 线上 Demo：部署后补充
+- 线上 Demo：<https://atoms-demo-mu.vercel.app>
+- 线上验收生成的公开样例：<https://atoms-demo-mu.vercel.app/s/IicJoqjQhfXstD4n>
 
 ![Home](docs/screenshots/home.png)
 
@@ -28,6 +29,8 @@
 整个过程没有注册/登录。匿名工作区由 HttpOnly cookie 表示，项目、消息、版本和应用数据都持久化在数据库里。
 
 ## 截图
+
+以下截图来自 2026-12-18 的线上验收（Vercel + Neon + 真实 DeepSeek），不是 Mock 模式。
 
 | 项目工作台 | 公开分享页 |
 | --- | --- |
@@ -183,7 +186,7 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 
 ## 完成度
 
-**已经完成并验证（本地，Mock 模式 + 真实 DeepSeek）：**
+**已经完成并验证（本地 + 线上，Mock + 真实 DeepSeek）：**
 
 - [x] Home → 项目创建 → 规划 → 生成 → QA → 预览 → 迭代 → 发布 → 公开页全链路
 - [x] 匿名工作区、跨工作区 404、项目/消息/版本恢复
@@ -196,22 +199,20 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 - [x] 用 Chrome 实际走查：键盘新建、API 错误保留输入、失败后重试、停止生成、发布状态、公开页数据
 - [x] 安全自查：仓库无真实密钥/本机路径；密钥只在服务端环境变量；生成 HTML 隔离；错误响应不泄露内部异常
 - [x] 推送到公开仓库 `bilihuang/atoms-demo`（默认分支 `master`）
-- [x] 真实 DeepSeek 端到端生成一次（含 QA 发现 2 个问题后触发修复并最终通过）
+- [x] 真实 DeepSeek 端到端生成（本地：QA 发现 2 个问题后触发修复并最终通过；线上：简单待办生成约 36.6 秒）
+- [x] Vercel + Neon 线上部署（真实 DeepSeek 与 Neon 连接），线上浏览器验收通过
 
-**尚未完成 / 需要维护者补齐：**
+**本轮未包含 / 后续范围：**
 
-- [ ] Vercel + Neon 线上部署与线上验收（需要维护者账号；步骤见下）
 - [ ] P1-B：Console 错误一键交给 AI 修复、版本恢复/切换、代码查看、生成应用数据面板
 - [ ] 登录/跨设备恢复、多人协作、多文件/框架生成、队列与断线续生成
 - [ ] 完整的 Dockerfile / Caddy 自托管编排（代码保留 standalone 启动方式，可后续补容器镜像）
-
-线上部署完成后，建议补充：线上 Demo URL、线上验收记录、真实模型生成截图，以及把上面的“尚未完成”更新为实际状态。
 
 ## 后续我会做什么
 
 按优先级：
 
-1. **上线与模型回归**：部署到 Vercel+Neon，用一组固定提示词做模型回归（新增/迭代/规则失败/修复成功与失败），记录时延与失败率。
+1. **线上模型回归与成本/时延监控**：在已上线的 Vercel+Neon 环境用固定提示词做回归（新增/迭代/规则失败/修复成功与失败），记录修复率、时延和失败率。
 2. **运行可靠性**：增加运行恢复/清理策略（平台超时或进程被杀后的悬挂 run）、SSE 断线续接、请求队列；评估 Vercel 函数时长上限，必要时把长任务拆成 plan / build / verify 多段。
 3. **QA 与测试**：把本次手工浏览器走查变成 CI 里的 Playwright 冒烟；为 API/配额/发布补充数据库集成测试；增加生成代码的可访问性检查。
 4. **P1-B 体验**：Console 问题一键修复、版本恢复、代码查看与数据面板；让迭代更接近 Atoms 的日常使用体验。
@@ -292,6 +293,8 @@ DEEPSEEK_MODEL=deepseek-chat
 
 ## 线上部署（Vercel + Neon）
 
+当前实例已部署在 <https://atoms-demo-mu.vercel.app/>，Neon 数据库迁移已执行。以下步骤用于复现部署或在新环境重建：
+
 1. 在 Neon 创建一个 PostgreSQL 项目，复制连接串（含 `sslmode=require`）。
 2. 本地把连接串写进 `.env.local` 的 `DATABASE_URL`，执行：
    ```bash
@@ -312,7 +315,7 @@ DEEPSEEK_MODEL=deepseek-chat
 - 生成流的 Route Handler 使用 Node runtime，声明了 `maxDuration = 300`。部署前请确认当前 Vercel 计划的函数/流式时长上限能覆盖完整生成流程；如果计划上限更低，真实模型可能在该时间被截断。Mock 模式不受影响。
 - Vercel 需要 Node 22；仓库通过 `engines.node` 约束。
 - 公开页依赖访客 cookie 做数据隔离；清 cookie 后会得到一个全新的访客数据空间。
-- 如果暂时无法完成线上部署，本地 `pnpm dev` + Mock 模式仍可完整演示产品链路。
+- 如果评审网络无法访问 Vercel 默认域名（见下一节网络说明），本地 `pnpm dev` + Mock 模式仍可完整演示产品链路。
 
 ## 测试与验证
 
@@ -339,6 +342,18 @@ pnpm test
 - 产出：Version 1，HTML 约 14.3K 字符；使用 `window.atoms.storage`，未引用外部脚本/样式
 - 说明：这是一次真实模型冒烟，不代表所有提示词的质量与耗时；复杂需求仍需回归
 
+线上验收记录（2026-12-18，Vercel + Neon + 真实 DeepSeek）：
+
+- 环境：Vercel Production（Next.js）、Neon PostgreSQL、DeepSeek Chat。当前网络访问 Vercel 默认域名需要代理，本次验收通过本地系统代理完成。
+- Home 返回 200，未出现「当前使用本地 Mock 模型」提示；侧边栏显示「DeepSeek 已连接」。
+- 新建项目输入「做一个简单的每日待办清单应用」，约 36.6 秒得到 Version 1；bili 计划、william 实现、neve 语义复核通过（QA 1 个非阻塞 issue，未触发修复）。
+- 在沙箱预览中新增「线上验收待办 A」；整页刷新后该待办仍在。
+- 继续对话「把页面标题改成「我的每日计划」，保留现有功能。」生成 Version 2：应用标题已更新，已有待办保留；本次 QA 0 个 issue。
+- 发布 Version 2：<https://atoms-demo-mu.vercel.app/s/IicJoqjQhfXstD4n>。
+- 用全新浏览器上下文打开公开页：应用可运行，不显示聊天/版本信息；作者私有的「线上验收待办 A」不可见。
+- 第一个公开访客新增「访客待办 C」，刷新后仍在；第二个访客既看不到作者的 A，也看不到访客一的 C。
+- 验收期间无 console error / page error。
+
 本次本地浏览器走查（Chrome；功能路径使用 Mock 模式，另执行了上述真实模型 API 生成）记录：
 
 - 键盘提交空需求/有效需求；API 500 时输入保留并显示错误
@@ -355,14 +370,15 @@ pnpm test
 
 ## 已知问题与边界
 
-- **真实 DeepSeek 只完成了一次端到端冒烟**：provider/编排另有假 fetch 与脚本化 provider 测试；复杂提示词的质量、耗时与失败率仍需上线后做固定提示词回归。
-- **Vercel 函数时长**：真实模型的多步调用（规划 + 生成 + 语义复核 + 可能修复）可能接近或超过平台函数时长上限；这是上线前必须确认的风险。Mock 模式没有该问题。
+- **Vercel 默认域名访问**：当前网络无法直连 Vercel 默认域名（疑似地区性 DNS/网络限制），本次线上验收通过本地系统代理完成。评审或用户网络若同样受限，请配置代理，或使用自定义域名/自托管方案；应用代码本身不依赖该代理。
+- **真实 DeepSeek 目前完成了两次端到端冒烟（本地 + 线上）**：provider/编排另有假 fetch 与脚本化 provider 测试；复杂提示词的质量、耗时与失败率仍需更多回归。
+- **Vercel 函数时长**：真实模型的本地/线上简单生成分别约 28.4s / 36.6s；更复杂需求（多轮修复、长输出）可能接近或超过平台函数时长上限。Mock 模式没有该问题。
 - **悬挂运行**：平台超时或进程被杀导致流请求消失时，run 可能停留在 running；当前没有后台清理/自动恢复机制。通过 request signal 的取消与客户端中止已经覆盖正常路径。
 - **单文件应用边界**：不支持多文件、框架工程、npm 依赖、真实后端；这是当前产品范围的明确取舍。
 - **模型不确定性**：最多一次修复；如果规则/语义 QA 仍不通过，会明确失败并保留旧版本，不保存半成品。
 - **匿名工作区边界**：cookie 是 bearer 能力，不是账户；清 cookie/换设备无法恢复，不存敏感数据；公开页数据按访客 cookie 隔离。
 - **Chromium DevTools 设备模拟问题**：在 Chrome DevTools 的手机模拟（`isMobile` 且 DPR > 1）下，沙箱 iframe 可能被 Chromium 以错误的 DPR 缩放（已知 Chromium 问题，例如 <https://issues.chromium.org/issues/590532657>）。这不是产品代码的缩放依赖；桌面浏览器、真实手机（建议实机检查）以及 DPR=1 的模拟不受该模拟器问题影响。本次移动布局走查使用 DPR=1 的 390px 窗口确认无横向滚动与功能可用。
-- **Mock 模式不是 AI**：默认 mock 返回固定 Daylist；截图和本地走查是 mock 结果。真实模型下应用内容会不同。
+- **Mock 模式不是 AI**：默认 mock 返回固定 Daylist，用于无 key 和确定性测试；README 截图与线上验收来自真实 DeepSeek，模型输出会随提示词和运行而变化。
 - **发布与数据**：公开页不暴露项目元数据/聊天/未发布版本；访客之间的数据隔离是设计行为，不是 bug。
 
 ## 目录
@@ -375,7 +391,7 @@ src/lib/server/          项目/运行/版本/发布/KV 的数据库与业务逻
 src/lib/                 HTML 校验、预览运行时、SSE、类型、环境变量、校验
 drizzle/                 Drizzle 迁移
 openspec/                OpenSpec 规划（proposal / design / specs / tasks）
-docs/screenshots/        README 截图（Mock 模式）
+docs/screenshots/        README 截图（线上真实 DeepSeek 运行）
 ```
 
 更细的规划与约束见 [`openspec/changes/build-atoms-demo/`](openspec/changes/build-atoms-demo/)。

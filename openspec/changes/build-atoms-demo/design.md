@@ -10,7 +10,7 @@
 - 团队固定为 bili（Team Lead / 策划）、william（Engineer）、neve（QA）；代码作者只有 william。
 - 主部署目标为 Vercel + Neon（用户当前没有已备案域名，不把腾讯云 IP 访问作为主链接）；代码保持可在 Docker + PostgreSQL 上运行的兼容性。
 - 模型为 DeepSeek 的 OpenAI 兼容 Chat Completions，key 仅存服务端环境变量。开发与测试提供 mock provider。
-- 公共仓库为 `bilihuang/atoms-demo`；GitHub SSH 授权与本机部署账号需要在交付前由用户配合完成。
+- 公共仓库为 `bilihuang/atoms-demo`；GitHub SSH 授权、Vercel/Neon 账号与本机部署已在用户配合下完成，线上实例见 README。
 
 本设计只覆盖 proposal 中承诺的 P0 与 P1-A；P1-B（Console 修复按钮、版本恢复、代码查看、数据面板）作为后续独立变更处理。
 
@@ -149,8 +149,8 @@
 - **匿名工作区数据可丢失** → 文档明确 cookie 清除、换设备的边界；preview/公开发布数据默认按访客隔离；未来可加恢复码。
 - **生成代码的安全风险** → iframe 无 same-origin + CSP 禁外网 + postMessage 校验 + 不直接注入宿主 DOM；公开数据按访客隔离；不承诺对 API key 之外的秘密提供保护。
 - **公开链接可滥用生成配额** → 配额只作用于生成；公开页不能触发生成；速率/配额用环境变量控制。
-- **Vercel 默认域名在中国网络可达性** → 以 Vercel + Neon 为主的目标已经明确；如果评审网络受限，使用已备好的 Docker 方案切换腾讯云，代码保持可移植。
-- **GitHub SSH 与平台账号尚未就绪** → 本地开发不受影响；推送和部署在用户添加 SSH 公钥、完成 Vercel/Neon 登录后执行；密钥不得写入仓库或聊天。
+- **Vercel 默认域名在中国网络可达性** → 实测当前网络无法直连默认域名，线上验收需要本地系统代理；评审网络若同样受限，需使用代理、自定义域名或自托管方案。
+- **GitHub SSH 与平台账号授权** → 已由用户完成；后续新环境部署仍需用户授权，密钥不得写入仓库或聊天。
 - **时间预算** → 先完成 P0 主流程和发布，再考虑后续变更；UI 花活和额外角色不进入本轮。
 
 ## Migration Plan
