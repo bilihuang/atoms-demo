@@ -46,7 +46,7 @@
 - [x] 6.2 实现注入 runtime：在应用脚本前暴露 `window.atoms.storage`（get/set/remove/keys Promise API），并捕获 console.error/warn、错误与未处理 rejection 通过 postMessage 上报。验证：runtime 单测/浏览器手测确认 get 缺失返回 null、set/get 往返、错误上报可见。
 - [x] 6.3 实现宿主桥：校验消息来源为当前 iframe、Zod 校验 payload、请求-响应关联、超时；实现桌面/移动切换、刷新与 Console 面板。验证：伪造来源/非法 payload 被忽略；Console 显示错误且刷新后仍可用。
 - [x] 6.4 实现项目 KV API（GET/PUT/DELETE）与命名空间、key/值大小、key 数量限制；仅工作区所有者可访问。验证：单测/集成请求覆盖读写、越权、超限、非法 JSON，错误不破坏已有数据。
-- [ ] 6.5 在生成契约与 mock/真实模型联调中验证生成应用使用 `window.atoms.storage`，刷新预览/重开项目后数据仍在。验证：mock 应用手工走查；真实 DeepSeek 完成后记录提示词与结果（不提交 key）。
+- [x] 6.5 在生成契约与 mock/真实模型联调中验证生成应用使用 `window.atoms.storage`，刷新预览/重开项目后数据仍在。验证：mock 应用手工走查；真实 DeepSeek 完成后记录提示词与结果（不提交 key）。
 
 ## 7. 发布/分享与公开访问
 
