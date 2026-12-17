@@ -63,7 +63,7 @@
 - [x] 8.4 执行质量门禁：`pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 全部通过；检查仓库状态无未预期产物。验证：四条命令的最终退出码为 0。
 - [ ] 8.5 准备部署：创建 Neon 数据库、运行迁移、在 Vercel 配置环境变量并部署；配置真实 DeepSeek key（由用户写入，不进仓库）。验证：仓库连接部署成功并得到可访问 URL。
 - [ ] 8.6 线上验收：新浏览器打开链接 → 新建项目 → 规划 → 生成 → 预览交互 → 刷新/重开数据保留 → 迭代 → 发布 → 无痕访问公开页 → 刷新后访客数据保留；记录结果。验证：完整走通并记录真实 URL 与已知问题。
-- [ ] 8.7 将代码推送到 public 仓库 `bilihuang/atoms-demo`，确认默认分支、README 链接和远端状态；如需本机 SSH 公钥，先完成 GitHub 授权。验证：`git ls-remote` 与 GitHub 页面均显示提交；仓库 public。
+- [x] 8.7 将代码推送到 public 仓库 `bilihuang/atoms-demo`，确认默认分支、README 链接和远端状态；如需本机 SSH 公钥，先完成 GitHub 授权。验证：`git ls-remote` 与 GitHub 页面均显示提交；仓库 public。
 
 ## Workflow follow-up
 

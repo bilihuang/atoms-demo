@@ -6,7 +6,7 @@
 
 > 这是一个求职挑战交付物，不是 Atoms 官方产品。界面、文案与视觉均为独立设计，没有使用官方 logo、头像或素材。
 >
-> 当前状态：本地 P0 + P1-A 已完成并通过自动化测试与浏览器走查；线上部署、真实 DeepSeek 联调与 GitHub 推送待仓库维护者补齐，部署步骤见下文。
+> 当前状态：本地 P0 + P1-A 已完成并通过自动化测试与浏览器走查；代码已推送到公开仓库。线上部署与真实 DeepSeek 联调待仓库维护者补齐，部署步骤见下文。
 
 - 代码仓库：<https://github.com/bilihuang/atoms-demo>
 - 线上 Demo：部署后补充
@@ -195,12 +195,12 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 - [x] `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 通过
 - [x] 用 Chrome 实际走查：键盘新建、API 错误保留输入、失败后重试、停止生成、发布状态、公开页数据
 - [x] 安全自查：仓库无真实密钥/本机路径；密钥只在服务端环境变量；生成 HTML 隔离；错误响应不泄露内部异常
+- [x] 推送到公开仓库 `bilihuang/atoms-demo`（默认分支 `master`）
 
 **尚未完成 / 需要维护者补齐：**
 
 - [ ] 真实 DeepSeek key 的端到端联调（需要新的、未泄露的 key；本仓库没有也不应包含 key）
 - [ ] Vercel + Neon 线上部署与线上验收（需要维护者账号；步骤见下）
-- [ ] 将本地提交推送到 public 仓库 `bilihuang/atoms-demo` 并确认默认分支
 - [ ] P1-B：Console 错误一键交给 AI 修复、版本恢复/切换、代码查看、生成应用数据面板
 - [ ] 登录/跨设备恢复、多人协作、多文件/框架生成、队列与断线续生成
 - [ ] 完整的 Dockerfile / Caddy 自托管编排（代码保留 standalone 启动方式，可后续补容器镜像）
