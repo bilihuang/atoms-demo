@@ -1,1 +1,111 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Instrument Serif", "Iowan Old Style", "Songti SC", "Noto Serif CJK SC", Georgia, serif;
+
+  --color-night: #11100f;
+  --color-night-2: #1a1815;
+  --color-night-3: #24211c;
+  --color-paper: #f4f0e7;
+  --color-paper-strong: #fffdf8;
+  --color-ink: #1c1916;
+  --color-ink-soft: #4f473d;
+  --color-muted: #706557;
+  --color-line: #e3d9ca;
+  --color-line-strong: #cfc1ae;
+  --color-ember: #d05a3b;
+  --color-ember-deep: #ac4126;
+  --color-ember-darker: #8a321d;
+  --color-ember-soft: #f6ded5;
+  --color-moss: #3f6a50;
+  --color-moss-soft: #dcebdf;
+  --color-sand: #e7ddcd;
+  --color-fog: #eee9df;
+  --color-danger: #9f3a25;
+  --color-honey: #c99445;
+  --color-honey-soft: #f4e8d1;
+  --color-online: #7fa88b;
+  --color-honey-deep: #755315;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: light;
+  }
+
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--color-ember-soft);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ember);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  a {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  .avatar-bili {
+    background: radial-gradient(circle at 32% 24%, #f6cb8e 0%, #db7b47 63%, #a94f2b 100%);
+  }
+
+  .avatar-william {
+    background: radial-gradient(circle at 32% 24%, #d3e6ff 0%, #709ed7 63%, #365f99 100%);
+  }
+
+  .avatar-neve {
+    background: radial-gradient(circle at 32% 24%, #d6efd2 0%, #75b188 63%, #386f4e 100%);
+  }
+}
+
+@utility hero-glow {
+  background:
+    radial-gradient(ellipse 75% 55% at 50% 0%, rgba(208, 90, 59, 0.2), transparent 70%),
+    radial-gradient(ellipse 42% 40% at 88% 22%, rgba(211, 166, 105, 0.1), transparent 70%);
+}
+
+@utility bg-dot-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

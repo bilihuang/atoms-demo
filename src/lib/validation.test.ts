@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { createPromptSchema, isSlug } from "./validation";
+
+describe("prompt validation", () => {
+  const schema = createPromptSchema(20);
+
+  it("trims and accepts a valid prompt", () => {
+    expect(schema.parse({ prompt: "  做一个待办应用  " }).prompt).toBe("做一个待办应用");
+  });
+
+  it("rejects empty prompts", () => {
+    expect(() => schema.parse({ prompt: "   " })).toThrow(/请输入/);
+    expect(() => schema.parse({ prompt: 42 })).toThrow();
+  });
+
+  it("rejects prompts over the configured limit", () => {
+    expect(() => schema.parse({ prompt: "a".repeat(21) })).toThrow(/20/);
+  });
+});
+
+describe("isSlug", () => {
+  it("accepts generated URL-safe slugs and rejects short or unsafe ones", () => {
+    expect(isSlug("k4N28jwwQKwwOJBb")).toBe(true);
+    expect(isSlug("short")).toBe(false);
+    expect(isSlug("has space")).toBe(false);
+    expect(isSlug("../../etc/passwd")).toBe(false);
+    expect(isSlug(123)).toBe(false);
+  });
+});

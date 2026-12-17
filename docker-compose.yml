@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: atoms-demo-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: atoms
+      POSTGRES_PASSWORD: atoms
+      POSTGRES_DB: atoms
+    ports:
+      - "55432:5432"
+    volumes:
+      - atoms-demo-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atoms -d atoms"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  atoms-demo-pgdata:

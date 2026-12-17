@@ -1,0 +1,1 @@
+ALTER TABLE "app_kv" ALTER COLUMN "value" DROP NOT NULL;

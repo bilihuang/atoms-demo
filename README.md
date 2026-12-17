@@ -1,34 +1,384 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Atoms Demo
 
-## Getting Started
+**From a sentence to a working app.**
 
-First, run the development server:
+一个非官方的 Atoms-like 演示：把一句自然语言需求交给 bili、william、neve 三个智能体角色，得到可在浏览器里直接操作、能保存数据、能继续修改、也能发布成公开链接的单文件 Web 应用。
+
+> 这是一个求职挑战交付物，不是 Atoms 官方产品。界面、文案与视觉均为独立设计，没有使用官方 logo、头像或素材。
+>
+> 当前状态：本地 P0 + P1-A 已完成并通过自动化测试与浏览器走查；线上部署、真实 DeepSeek 联调与 GitHub 推送待仓库维护者补齐，部署步骤见下文。
+
+- 代码仓库：<https://github.com/bilihuang/atoms-demo>
+- 线上 Demo：部署后补充
+
+![Home](docs/screenshots/home.png)
+
+## 它解决什么问题
+
+大多数「AI 写应用」的演示停在“生成了一段代码”。这个 Demo 想验证的是更完整的一条产品链路：
+
+1. 用户用自然语言描述需求。
+2. bili 把需求整理成可验收的计划。
+3. william 写出一个真的能运行的单文件 HTML/CSS/JS 应用。
+4. neve 做规则检查和轻量语义复核；不通过就驱动一次修复，再复验。
+5. 用户直接在沙箱预览里点击、输入、刷新，生成应用的数据写到 PostgreSQL。
+6. 用户继续对话迭代，每个成功版本都成为不可变快照。
+7. 用户把当前版本发布为公开链接；公开页里的数据按访客隔离。
+
+整个过程没有注册/登录。匿名工作区由 HttpOnly cookie 表示，项目、消息、版本和应用数据都持久化在数据库里。
+
+## 截图
+
+| 项目工作台 | 公开分享页 |
+| --- | --- |
+| ![Workspace](docs/screenshots/workspace.png) | ![Public app](docs/screenshots/public-app.png) |
+
+## 快速体验
+
+### 只需要先看到效果
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+docker compose up -d db
+cp .env.example .env.local
+pnpm install
+pnpm db:migrate
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+打开 <http://localhost:3000>。不配置 `DEEPSEEK_API_KEY` 时会自动进入 **Mock 模式**：使用内置的 Daylist 待办应用和固定规划，完整演示规划、生成、验收、预览、迭代和发布；界面会明确标注“Mock 模型”，不会冒充真实模型输出。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+想看真实 DeepSeek 生成，把新 key 写进 `.env.local` 的 `DEEPSEEK_API_KEY`（也可显式设 `LLM_MODE=deepseek`）后重启即可。**不要把 key 提交到仓库。**
 
-## Learn More
+要求：Node.js >= 22、pnpm 9.15.9、Docker（本地数据库）。应用本身不依赖任何运行时外部资源，字体通过 Fontsource 随包分发。
 
-To learn more about Next.js, take a look at the following resources:
+### 演示脚本
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. 在 Home 输入「做一个待办应用」，按 Enter。
+2. 看 bili 的 Plan 卡、william 的流式写入步骤、neve 的验收结果。
+3. 在右侧预览里添加待办、勾选完成、切换筛选。
+4. 刷新页面，或点预览工具栏的刷新按钮；刚写的数据还在。
+5. 在聊天底部继续输入「把主题改成暖色」，生成 Version 2。
+6. 点右上角「发布」，打开公开链接；在无痕窗口打开同一个链接。
+7. 无痕窗口里添加一条自己数据，再刷新；数据仍在。它和所有者预览数据、另一个访客的数据互不可见。
+8. 打开预览工具栏「控制台」；生成应用的 `console.error/warn`、未捕获异常和未处理 rejection 会显示在这里。
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Mock 生成较快；真实模型下步骤会明显更慢。生成过程中可以停止，失败/取消后可重新尝试。
 
-## Deploy on Vercel
+## 三个角色
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| 角色 | 身份 | 负责 | 产出 |
+| --- | --- | --- | --- |
+| **bili** | Team Lead / 策划 | 拆解用户意图、定义验收点、决定数据键 | JSON 任务简报：标题、摘要、步骤、验收点、dataKeys |
+| **william** | Engineer | 唯一代码作者；流式写出完整单文件应用；在 neve 要求后最多修复一次 | 完整 HTML 文档（内联 CSS/JS） |
+| **neve** | QA / 验收 | 确定性规则检查 + 可选的轻量语义复核；发现问题时驱动一次 william 修复并复检 | QA 结果、问题清单、通过/不通过 |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+关键约束：
+
+- 只有 william 写代码；bili 和 neve 不写实现。
+- 最多一轮修复，避免无限循环和成本失控。
+- **最终 neve 通过才会保存版本**；失败或取消不会覆盖当前版本。
+- 规划、QA 输出都先经过 Zod 校验，非法输出不会进入数据库。
+- 每个版本记录把代码归属给 william，验收归属给 neve。
+- neve 的语义复核可通过 `NEVE_SEMANTIC_REVIEW=off` 关闭；规则检查始终运行。
+
+## 方案
+
+### 1. 单体全栈 Next.js
+
+- Next.js 16 App Router、React 19、TypeScript、Tailwind CSS 4。
+- Route Handlers 处理项目、运行、KV、发布和 SSE。
+- 服务端组件读取初始项目状态；客户端 `useProjectSession` 负责运行事件状态机和恢复。
+- PostgreSQL 16 + Drizzle ORM；本地 Docker，线上目标 Neon。
+- Next.js 16 用 `proxy.ts`（middleware 的替代）签发匿名工作区 cookie，并把工作区 ID 写入上游请求头，保证首次 Server Component 渲染就能读到。
+
+### 2. 自研轻量 TS 编排，不引入 LangChain / LangGraph / CrewAI
+
+流水线很短、事件是产品可见的：`run.started`、`step`、`build.progress`、`qa`、`message`、`version`、`run.completed` / `run.failed`。直接写一个可测试的 TypeScript 编排器，比引入框架更容易控制：
+
+- 每个 Agent 的提示词和输出契约；
+- 确定性规则检查；
+- 一次修复边界；
+- 中止与超时；
+- SSE 顺序和版本落库时机。
+
+DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核用 JSON 输出，实现阶段用流式输出。模型/key 只在服务端环境变量中读取。
+
+### 3. 匿名工作区而非注册
+
+- `atoms_ws` cookie：HttpOnly、SameSite=Lax、生产 HTTPS 下 Secure，保存一个随机 UUID。
+- 首次访问由 `proxy.ts` 颁发；同一浏览器后续请求复用。
+- 所有 API 都用工作区 ID 做所有权查询；跨工作区访问返回 404。
+- 这是**无密码 bearer 能力**，不是安全账户：清 cookie 等于失去原工作区入口，换设备不能恢复，不应存储敏感数据。跨设备恢复和真正登录留给后续。
+
+### 4. 生成应用契约
+
+生成产物是自包含单文件 HTML：
+
+- 只能用内联样式和脚本，不引用外部脚本/样式/图片/字体；
+- 不使用 `fetch`、XHR、WebSocket、`localStorage`、cookie、`eval`、`alert/confirm/prompt` 等；
+- 持久化统一使用注入的 `window.atoms.storage`；
+- 必须响应式、可键盘操作、带种子数据和空/错误状态；
+- 通过规则检查与语义复核后保存为不可变版本。
+
+保存的是模型原始 HTML；CSP 和运行时脚本在**渲染时**注入，因此运行时可以独立升级，不会污染版本快照。
+
+### 5. 沙箱预览
+
+生成代码永远不会被插入宿主 DOM。它在 iframe 中运行：
+
+- `sandbox="allow-scripts allow-forms"`，**没有 `allow-same-origin`、top navigation 等权限**；
+- 渲染时注入 CSP：`default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'`；
+- 运行时在应用脚本前注入 `window.atoms.storage`，只通过 `postMessage` 与宿主通信；
+- 宿主只接受来自当前 iframe `contentWindow` 的消息，并用 Zod 校验消息结构；
+- 运行时的 15 秒超时把存储失败变成可被生成应用捕获的 rejection；
+- 宿主不会执行生成代码的文本；生成 HTML 也不会进入主文档。
+
+### 6. 生成应用数据
+
+`app_kv` 用 PostgreSQL JSONB 保存，key 和值都有上限（key ≤ 100 字符，序列化值 ≤ 64KB，单命名空间 ≤ 200 个 key）。
+
+| 场景 | 命名空间 | 归属 |
+| --- | --- | --- |
+| 工作台预览 | `preview:<projectId>` | 工作区 cookie |
+| 公开页 | `public:<slug>:<visitorWorkspaceId>` | 公开链接 + 访客 cookie |
+
+因此：作者预览数据不会进入公开页；不同公开访客也互不可见；公开页刷新或重开，访客自己的数据仍在。公开页只会读取 publication 指向的版本快照，不展示聊天、其他版本或项目元数据。
+
+### 7. 发布
+
+- 公开 slug 使用 12 字节安全随机数生成（base64url），不可猜测。
+- 一个项目最多一个 publication；重复发布更新同一个 slug，旧访客数据保留。
+- 迭代产生新版本后，公开页继续服务旧版本，直到再次发布。
+- 未生成版本时不能发布。
+- 工作台明确显示当前版本与已发布版本的关系（未发布 / 已发布 vN / 已发布 vN · 有更新）。
+
+## 数据模型
+
+| 表 | 作用 | 关键字段/约束 |
+| --- | --- | --- |
+| `workspaces` | 匿名工作区 | `id` |
+| `projects` | 项目 | `workspaceId`、标题/摘要、`brief` JSON、`currentVersionId` |
+| `messages` | 对话与交付物 | role、agent、kind（text/plan/version）、content、data JSON |
+| `runs` | 一次生成任务 | status（queued/running/succeeded/failed/cancelled）、plan、error、起止时间；项目级活跃运行唯一索引 |
+| `versions` | 不可变版本快照 | `(projectId, number)` 唯一、html、summary、plan、parentVersionId |
+| `app_kv` | 生成应用数据 | `(namespace, key)` 主键、jsonb value、updatedAt |
+| `publications` | 公开链接 | projectId 唯一、slug 唯一、versionId |
+
+写操作在事务中执行：创建项目 + 初始用户消息 + queued run；领取 run 时原子更新 queued → running；成功时在事务内分配版本号、写入版本与消息、更新当前版本、写终态。每日配额（默认 20 次/工作区/UTC 日）和活跃运行检查都在事务内完成；配额判断前会锁定工作区行，避免并发请求同时看到“还差一次”而突破配额。
+
+## 取舍
+
+| 选择 | 原因 | 代价 |
+| --- | --- | --- |
+| 单文件 HTML，而不是多文件/框架工程 | 沙箱预览、静态校验、版本快照、公开页都更可靠，也贴合 Atoms 的原型体验 | 不支持 React/Vue、npm 依赖、真实后端、复杂构建；复杂应用需要手动改成单文件 |
+| 自研 TS 流水线，而不是 Agent 框架 | 流程短、事件可见、可测试、依赖少；中止/修复/落库时机完全可控 | 没有现成的观测、记忆、工具生态；后续扩展需要自己补 |
+| 每次生成完整 HTML，而不是增量 patch | 一个版本就是一个自包含事实来源；QA 与发布都简单 | token 更多、存储更大、模型需要重写整个文件 |
+| 最多一轮修复 | 成本/时延可控，避免死循环 | 复杂问题可能修一轮仍失败；失败时只保留旧版本和错误入口 |
+| 匿名 cookie 身份 | 无需注册，首次体验最短 | 不是账户安全边界；清 cookie 或换设备无法恢复；测试环境/生产隐私需注意 |
+| 公开页数据按访客隔离 | 避免把 A 的公开输入暴露给 B，且更符合“公开 Demo”语义 | 公开协作/共享状态需要额外设计 |
+| PostgreSQL KV，而不是浏览器 localStorage | 数据真正跨刷新、跨重开、服务端可迁移 | 生成应用每次读写都走网络；受 key/大小/数量限制 |
+| Vercel + Neon | 无需备案域名与自运维，评审网络通常可访问 | 函数时长/流式限制、依赖平台；Vercel Hobby 计划的函数时长上限需在部署前确认 |
+| Mock provider 作为默认回退 | 没有 key 也能本地演示与确定性测试 | 容易被误认为真实模型；因此 UI 明确标注 mock，且 README/测试都区分 |
+| 一项目一活跃运行，无队列 | 状态简单，避免并发写版本带来的歧义 | 用户必须等当前运行结束；高并发/多任务体验有限 |
+
+## 完成度
+
+**已经完成并验证（本地，Mock 模式 + API 层）：**
+
+- [x] Home → 项目创建 → 规划 → 生成 → QA → 预览 → 迭代 → 发布 → 公开页全链路
+- [x] 匿名工作区、跨工作区 404、项目/消息/版本恢复
+- [x] bili / william / neve 三角色流水线、规则 QA、语义复核、最多一轮修复
+- [x] SSE 事件、取消、失败/取消后重试、配额（20 次/日/工作区）与并发保护
+- [x] 沙箱 iframe、CSP、运行时注入、`window.atoms.storage`、项目 KV 与公开 KV
+- [x] 桌面/移动预览切换、预览刷新、Console 错误/警告捕获、发布/更新发布、访客隔离
+- [x] 90 个自动化测试（15 个测试文件），覆盖纯逻辑与客户端运行状态机
+- [x] `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 通过
+- [x] 用 Chrome 实际走查：键盘新建、API 错误保留输入、失败后重试、停止生成、发布状态、公开页数据
+- [x] 安全自查：仓库无真实密钥/本机路径；密钥只在服务端环境变量；生成 HTML 隔离；错误响应不泄露内部异常
+
+**尚未完成 / 需要维护者补齐：**
+
+- [ ] 真实 DeepSeek key 的端到端联调（需要新的、未泄露的 key；本仓库没有也不应包含 key）
+- [ ] Vercel + Neon 线上部署与线上验收（需要维护者账号；步骤见下）
+- [ ] 将本地提交推送到 public 仓库 `bilihuang/atoms-demo` 并确认默认分支
+- [ ] P1-B：Console 错误一键交给 AI 修复、版本恢复/切换、代码查看、生成应用数据面板
+- [ ] 登录/跨设备恢复、多人协作、多文件/框架生成、队列与断线续生成
+- [ ] 完整的 Dockerfile / Caddy 自托管编排（代码保留 standalone 启动方式，可后续补容器镜像）
+
+线上部署与真实模型联调完成后，建议补充：线上 Demo URL、线上验收记录、真实模型生成截图，以及把上面的“尚未完成”更新为实际状态。
+
+## 后续我会做什么
+
+按优先级：
+
+1. **上线与真实模型验收**：部署到 Vercel+Neon，用一组固定提示词做模型回归（新增/迭代/规则失败/修复成功与失败），记录时延与失败率。
+2. **运行可靠性**：增加运行恢复/清理策略（平台超时或进程被杀后的悬挂 run）、SSE 断线续接、请求队列；评估 Vercel 函数时长上限，必要时把长任务拆成 plan / build / verify 多段。
+3. **QA 与测试**：把本次手工浏览器走查变成 CI 里的 Playwright 冒烟；为 API/配额/发布补充数据库集成测试；增加生成代码的可访问性检查。
+4. **P1-B 体验**：Console 问题一键修复、版本恢复、代码查看与数据面板；让迭代更接近 Atoms 的日常使用体验。
+5. **产品化**：账号与跨设备恢复、项目分享权限、更大的多文件应用支持、团队协作；以及真实用户研究，验证“匿名 + 单文件 + 对话迭代”是否覆盖主要使用场景。
+
+## 本地运行
+
+### 环境
+
+- Node.js >= 22
+- pnpm 9.15.9
+- Docker（本地 PostgreSQL 16）
+- 可选：DeepSeek API key（OpenAI 兼容接口）
+
+```bash
+# 1. 启动本地 PostgreSQL（端口 55432）
+docker compose up -d db
+
+# 2. 环境变量模板；本地默认 DATABASE_URL 已可用
+cp .env.example .env.local
+
+# 3. 安装、迁移、启动
+pnpm install
+pnpm db:migrate
+pnpm dev
+```
+
+打开 <http://localhost:3000>。
+
+生产构建与本地检查：
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+`next.config.ts` 使用 `output: "standalone"`。生产构建可用：
+
+```bash
+pnpm build
+pnpm start
+```
+
+`pnpm start` 会使用 `.next/standalone/server.js`，自动复制 `.next/static` 到 standalone 产物并加载本地 `.env.local`（Node 22 的 `loadEnvFile`）。Vercel 会自行处理这些产物。
+
+### DeepSeek 配置
+
+```bash
+# .env.local
+DEEPSEEK_API_KEY=<your-new-key>
+DEEPSEEK_BASE_URL=https://api.deepseek.com
+DEEPSEEK_MODEL=deepseek-chat
+# LLM_MODE=deepseek   # 可省略；有 key 时自动选择
+```
+
+- 没有 key 时自动落入 `mock`；`LLM_MODE=mock` 可强制 mock。
+- 新 key 只放在 `.env.local` 或部署平台的环境变量中，不提交到仓库、不放进前端。
+- 如果 key 在聊天或日志中暴露过，请在 DeepSeek 控制台吊销并重新创建。
+
+### 环境变量
+
+| 变量 | 默认值/是否必填 | 说明 |
+| --- | --- | --- |
+| `DATABASE_URL` | 必填；本地有默认 | PostgreSQL 连接串；Neon 使用带 `sslmode=require` 的连接串 |
+| `DEEPSEEK_API_KEY` | 可选 | 为空 → mock；设置后 → 默认 DeepSeek |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | OpenAI 兼容 API 基址 |
+| `DEEPSEEK_MODEL` | `deepseek-chat` | 模型名 |
+| `LLM_MODE` | 空 = auto | `deepseek` / `mock`；显式指定时强制模式 |
+| `NEVE_SEMANTIC_REVIEW` | `on` | `off` 可关闭语义复核，规则检查始终执行 |
+| `MAX_PROMPT_CHARS` | `2000` | 单条需求最大字符数 |
+| `MAX_RUNS_PER_DAY` | `20` | 每匿名工作区每日（UTC）运行配额 |
+| `MAX_HTML_CHARS` | `250000` | 生成 HTML 最大字符数 |
+| `LLM_JSON_TIMEOUT_MS` | `60000` | 规划/语义复核 JSON 调用超时 |
+| `LLM_BUILD_TIMEOUT_MS` | `240000` | HTML 生成流超时 |
+| `LLM_MAX_OUTPUT_TOKENS` | `8000` | 单次生成输出上限 |
+
+## 线上部署（Vercel + Neon）
+
+1. 在 Neon 创建一个 PostgreSQL 项目，复制连接串（含 `sslmode=require`）。
+2. 本地把连接串写进 `.env.local` 的 `DATABASE_URL`，执行：
+   ```bash
+   pnpm db:migrate
+   ```
+   迁移不会在 Vercel 构建时自动执行；上线前必须先对目标数据库执行一次。
+3. 将 GitHub 仓库导入 Vercel，设置环境变量：
+   - `DATABASE_URL`：Neon 连接串
+   - `DEEPSEEK_API_KEY`：新的真实 key（如先用 Mock 演示可不填）
+   - 可选：`LLM_MODE`、`MAX_RUNS_PER_DAY` 等
+4. 使用默认构建命令 `pnpm build`，部署。
+5. 用无痕窗口走一遍：
+   `新建 → 规划 → 生成 → 预览操作 → 刷新数据保留 → 重开项目 → 迭代 → 发布 → 无痕打开公开页 → 访客数据刷新保留`。
+6. 在仓库 About/README 补充线上 Demo URL。
+
+注意：
+
+- 生成流的 Route Handler 使用 Node runtime，声明了 `maxDuration = 300`。部署前请确认当前 Vercel 计划的函数/流式时长上限能覆盖完整生成流程；如果计划上限更低，真实模型可能在该时间被截断。Mock 模式不受影响。
+- Vercel 需要 Node 22；仓库通过 `engines.node` 约束。
+- 公开页依赖访客 cookie 做数据隔离；清 cookie 后会得到一个全新的访客数据空间。
+- 如果暂时无法完成线上部署，本地 `pnpm dev` + Mock 模式仍可完整演示产品链路。
+
+## 测试与验证
+
+自动化测试（无网络、无真实模型、无数据库依赖）：
+
+```bash
+pnpm test
+```
+
+当前 90 个测试 / 15 个测试文件，主要覆盖：
+
+- 环境变量解析/mock 回退
+- HTML 提取、规则校验、CSP/runtime 组合
+- DeepSeek provider 的 JSON/流式/超时/取消行为（假 fetch）
+- bili/william/neve prompt 与 Zod schema
+- 编排器事件顺序、规则 QA、语义 QA、一次修复、修复失败、取消
+- 配额、KV 限制、SSE 分块解析、运行时桥消息校验
+- 客户端运行状态机（`useProjectSession`）：流事件、终端状态、失败重试
+
+本次本地浏览器走查（Chrome，Mock 模式）记录：
+
+- 键盘提交空需求/有效需求；API 500 时输入保留并显示错误
+- Home → 项目页自动开始 → Version 1 预览可交互
+- 预览新增待办 → 刷新页面/刷新预览 → 数据仍在
+- 继续对话 → Version 2 → 发布 → 更新发布同一 URL
+- 公开页在全新浏览器上下文中可打开；仅显示应用，不显示聊天/项目元数据/作者数据
+- 两个公开访客各自的数据互不可见；刷新保留自己的数据
+- Console 捕获 `console.error`，空状态显示说明
+- 停止生成（stalled stream）→ run 保持 cancelled，无新版本；重试 → 成功
+- `window.atoms.storage` 的 get/set/keys/remove、缺失 key、非法 key 和超大值错误
+
+（浏览器走查脚本属于本地验证；仓库目前没有承诺运行它的 CI 浏览器环境。）
+
+## 已知问题与边界
+
+- **真实 DeepSeek 未在当前环境完成端到端联调**：provider 与编排已用假 fetch/脚本化 provider 测试，真实模型行为仍需新 key 上线前后回归。
+- **Vercel 函数时长**：真实模型的多步调用（规划 + 生成 + 语义复核 + 可能修复）可能接近或超过平台函数时长上限；这是上线前必须确认的风险。Mock 模式没有该问题。
+- **悬挂运行**：平台超时或进程被杀导致流请求消失时，run 可能停留在 running；当前没有后台清理/自动恢复机制。通过 request signal 的取消与客户端中止已经覆盖正常路径。
+- **单文件应用边界**：不支持多文件、框架工程、npm 依赖、真实后端；这是当前产品范围的明确取舍。
+- **模型不确定性**：最多一次修复；如果规则/语义 QA 仍不通过，会明确失败并保留旧版本，不保存半成品。
+- **匿名工作区边界**：cookie 是 bearer 能力，不是账户；清 cookie/换设备无法恢复，不存敏感数据；公开页数据按访客 cookie 隔离。
+- **Chromium DevTools 设备模拟问题**：在 Chrome DevTools 的手机模拟（`isMobile` 且 DPR > 1）下，沙箱 iframe 可能被 Chromium 以错误的 DPR 缩放（已知 Chromium 问题，例如 <https://issues.chromium.org/issues/590532657>）。这不是产品代码的缩放依赖；桌面浏览器、真实手机（建议实机检查）以及 DPR=1 的模拟不受该模拟器问题影响。本次移动布局走查使用 DPR=1 的 390px 窗口确认无横向滚动与功能可用。
+- **Mock 模式不是 AI**：默认 mock 返回固定 Daylist；截图和本地走查是 mock 结果。真实模型下应用内容会不同。
+- **发布与数据**：公开页不暴露项目元数据/聊天/未发布版本；访客之间的数据隔离是设计行为，不是 bug。
+
+## 目录
+
+```
+src/app/                 Next.js 页面、Route Handlers、proxy、全局样式
+src/components/          Home、工作台、预览、公开页、UI 基础组件
+src/lib/agents/          DeepSeek / mock provider、prompts、schema、orchestrator
+src/lib/server/          项目/运行/版本/发布/KV 的数据库与业务逻辑
+src/lib/                 HTML 校验、预览运行时、SSE、类型、环境变量、校验
+drizzle/                 Drizzle 迁移
+openspec/                OpenSpec 规划（proposal / design / specs / tasks）
+docs/screenshots/        README 截图（Mock 模式）
+```
+
+更细的规划与约束见 [`openspec/changes/build-atoms-demo/`](openspec/changes/build-atoms-demo/)。
+
+## 技术栈
+
+Next.js 16.5.3 · React 19.3.1 · TypeScript（strict）· Tailwind CSS 4.3.3 · Drizzle ORM 0.45.4 · PostgreSQL 16 · Zod 4.6.7 · Radix Dialog · lucide-react · Vitest 5.1.2 · Fontsource（Inter Variable / Instrument Serif）
+
+## 说明
+
+- 本项目与 Atoms 没有官方关联；所有产品名、商标归其所有者。
+- 生成应用的 HTML 是模型输出，视为不可信内容：隔离、校验与限额是产品设计的一部分，不承诺生成内容达到生产级安全/交易/隐私要求。
+- 本项目用于产品工程求职演示。未附带 License；如需复用代码，请先联系仓库所有者。
