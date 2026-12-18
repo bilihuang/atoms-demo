@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { TEAM_LIST } from "@/lib/agents/team";
 import { postJson } from "@/lib/client-api";
+import { EAGER_PROJECT_PREFETCH_COUNT } from "@/lib/navigation";
 import type { CreateProjectResponse, ProjectListItem } from "@/lib/types";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
 import { Button } from "@/components/ui/button";
@@ -211,10 +212,11 @@ export function HomeHero({ projects, maxPromptChars, mockMode }: HomeHeroProps) 
             </div>
           ) : (
             <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {projects.map((project) => (
+              {projects.map((project, index) => (
                 <Link
                   key={project.id}
                   href={`/projects/${project.id}`}
+                  prefetch={index < EAGER_PROJECT_PREFETCH_COUNT}
                   className="group relative flex min-h-[164px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] p-5 transition-colors hover:border-ember/35 hover:bg-white/[0.065]"
                 >
                   <div className="flex items-start justify-between gap-3">

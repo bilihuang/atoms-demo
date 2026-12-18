@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import type { ProjectListItem } from "@/lib/types";
+import { EAGER_PROJECT_PREFETCH_COUNT } from "@/lib/navigation";
 import { TEAM_LIST } from "@/lib/agents/team";
 import { cn } from "@/lib/cn";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
@@ -31,10 +32,8 @@ interface SidebarProjectLinkProps {
   onNavigate?: () => void;
 }
 
-// Full project payloads contain the current preview HTML. Prefetch only the
-// most recently used projects; other links fall back to the loading boundary
-// and get a full prefetch on hover or keyboard focus.
-const EAGER_PROJECT_PREFETCH_COUNT = 4;
+// Other project links fall back to the loading boundary and get a full
+// prefetch on hover or keyboard focus.
 
 function SidebarProjectLink({
   project,
@@ -207,7 +206,12 @@ export function AppShell({ projects, mockMode, children }: AppShellProps) {
       </a>
 
       <header className="flex h-14 shrink-0 items-center justify-between bg-night px-4 text-paper lg:hidden">
-        <Link href="/" className="flex items-center gap-2" aria-label="Atoms Demo 首页">
+        <Link
+          href="/"
+          prefetch
+          className="flex items-center gap-2"
+          aria-label="Atoms Demo 首页"
+        >
           <BrandMark className="h-6 w-6" />
           <span className="text-sm font-semibold tracking-[-0.02em]">Atoms Demo</span>
         </Link>
