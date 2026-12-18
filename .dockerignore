@@ -1,0 +1,15 @@
+.git
+.github
+.next
+node_modules
+coverage
+.env
+.env.*
+!.env.example
+.vercel
+.DS_Store
+*.pem
+*.log
+docs
+openspec
+README.md
