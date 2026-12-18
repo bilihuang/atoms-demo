@@ -7,6 +7,8 @@
 > 这不是 Atoms 官方产品。界面、文案与视觉均为独立设计，没有使用官方 logo、头像或素材。
 >
 > 当前状态：P0 + P1-A 已完整交付，P1-B 已完成版本切换/恢复与只读代码查看；代码已推送到公开仓库，Vercel + Neon 线上部署与线上浏览器验收已通过。
+>
+> 实现思路、当前完成度与后续优先级：[交付说明](<docs/DELIVERY.md>)。
 
 - 代码仓库：<https://github.com/bilihuang/atoms-demo>
 - 线上 Demo：<https://atoms-demo-mu.vercel.app>
@@ -459,6 +461,7 @@ src/lib/                 HTML 校验、预览运行时、SSE、类型、环境�
 drizzle/                 Drizzle 迁移
 openspec/                OpenSpec 主 specs 与已归档 changes
 docs/screenshots/        README 截图（线上真实 DeepSeek 运行）
+docs/DELIVERY.md         交付说明（思路、取舍、完成度与后续优先级）
 .github/workflows/       CI：PostgreSQL service + lint/typecheck/test/integration/build
 Dockerfile               自托管生产镜像（Next.js standalone）
 ```
