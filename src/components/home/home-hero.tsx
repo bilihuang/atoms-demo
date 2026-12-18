@@ -47,6 +47,10 @@ export function HomeHero({ projects, maxPromptChars, mockMode }: HomeHeroProps) 
       return;
     }
     router.push(`/projects/${result.data.projectId}`);
+    // The workspace sidebar now lives in a persistent layout. A refresh after
+    // navigation ensures the newly created project is present without waiting
+    // for the first generation run to finish.
+    router.refresh();
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {

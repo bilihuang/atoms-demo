@@ -13,7 +13,12 @@ export function toMessageView(row: Message): MessageView {
   };
 }
 
-export function toVersionMeta(row: Version): VersionMeta {
+type VersionMetaFields = Pick<
+  Version,
+  "id" | "number" | "summary" | "parentVersionId" | "authorAgent" | "createdAt"
+>;
+
+export function toVersionMeta(row: VersionMetaFields): VersionMeta {
   return {
     id: row.id,
     number: row.number,
@@ -24,11 +29,16 @@ export function toVersionMeta(row: Version): VersionMeta {
   };
 }
 
-export function toVersionView(row: Version): VersionView {
+export function toVersionView(row: VersionMetaFields & { html: string }): VersionView {
   return { ...toVersionMeta(row), html: row.html };
 }
 
-export function toRunSummary(row: Run): RunSummary {
+type RunSummaryFields = Pick<
+  Run,
+  "id" | "status" | "error" | "userMessageId" | "createdAt" | "finishedAt"
+>;
+
+export function toRunSummary(row: RunSummaryFields): RunSummary {
   return {
     id: row.id,
     status: row.status,

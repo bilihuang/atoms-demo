@@ -24,6 +24,61 @@ interface SidebarContentProps {
   onNavigate?: () => void;
 }
 
+interface SidebarProjectLinkProps {
+  project: ProjectListItem;
+  active: boolean;
+  eagerPrefetch: boolean;
+  onNavigate?: () => void;
+}
+
+// Full project payloads contain the current preview HTML. Prefetch only the
+// most recently used projects; other links fall back to the loading boundary
+// and get a full prefetch on hover or keyboard focus.
+const EAGER_PROJECT_PREFETCH_COUNT = 4;
+
+function SidebarProjectLink({
+  project,
+  active,
+  eagerPrefetch,
+  onNavigate,
+}: SidebarProjectLinkProps) {
+  const [intentPrefetch, setIntentPrefetch] = useState(false);
+  const shouldPrefetch = eagerPrefetch || intentPrefetch;
+
+  return (
+    <Link
+      href={`/projects/${project.id}`}
+      prefetch={shouldPrefetch ? true : undefined}
+      onMouseEnter={() => setIntentPrefetch(true)}
+      onFocus={() => setIntentPrefetch(true)}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "group flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-sm transition-colors",
+        active
+          ? "bg-white/10 text-paper"
+          : "text-paper/60 hover:bg-white/[0.06] hover:text-paper",
+      )}
+    >
+      <span
+        className={cn(
+          "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full transition-colors",
+          active ? "bg-ember" : "bg-white/15 group-hover:bg-paper/40",
+        )}
+        aria-hidden="true"
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13px] leading-5">{project.name}</span>
+        <span className="mt-0.5 block text-[11px] text-paper/50">
+          {project.currentVersionNumber
+            ? `v${project.currentVersionNumber}`
+            : "等待第一次生成"}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
 function SidebarContent({ projects, pathname, mockMode, onNavigate }: SidebarContentProps) {
   const activeProjectId = pathname.startsWith("/projects/")
     ? pathname.slice("/projects/".length).split("/")[0]
@@ -34,6 +89,7 @@ function SidebarContent({ projects, pathname, mockMode, onNavigate }: SidebarCon
       <div className="flex items-center justify-between px-5 pb-6 pt-6">
         <Link
           href="/"
+          prefetch
           onClick={onNavigate}
           className="group flex items-center gap-2.5 rounded-lg text-paper"
           aria-label="Atoms Demo 首页"
@@ -60,6 +116,7 @@ function SidebarContent({ projects, pathname, mockMode, onNavigate }: SidebarCon
       <nav aria-label="主导航" className="mt-5 flex min-h-0 flex-1 flex-col px-3">
         <Link
           href="/"
+          prefetch
           onClick={onNavigate}
           aria-current={pathname === "/" ? "page" : undefined}
           className={cn(
@@ -88,39 +145,15 @@ function SidebarContent({ projects, pathname, mockMode, onNavigate }: SidebarCon
               在 Home 写下一个想法开始吧。
             </p>
           ) : (
-            projects.map((project) => {
-              const active = activeProjectId === project.id;
-              return (
-                <Link
-                  key={project.id}
-                  href={`/projects/${project.id}`}
-                  onClick={onNavigate}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "group flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-sm transition-colors",
-                    active
-                      ? "bg-white/10 text-paper"
-                      : "text-paper/60 hover:bg-white/[0.06] hover:text-paper",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full transition-colors",
-                      active ? "bg-ember" : "bg-white/15 group-hover:bg-paper/40",
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] leading-5">{project.name}</span>
-                    <span className="mt-0.5 block text-[11px] text-paper/50">
-                      {project.currentVersionNumber
-                        ? `v${project.currentVersionNumber}`
-                        : "等待第一次生成"}
-                    </span>
-                  </span>
-                </Link>
-              );
-            })
+            projects.map((project, index) => (
+              <SidebarProjectLink
+                key={project.id}
+                project={project}
+                active={activeProjectId === project.id}
+                eagerPrefetch={index < EAGER_PROJECT_PREFETCH_COUNT}
+                onNavigate={onNavigate}
+              />
+            ))
           )}
         </div>
       </nav>

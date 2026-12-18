@@ -6,7 +6,7 @@ import { closeDatabase, getDb } from "@/lib/db";
 import { messages, projects, versions, workspaces } from "@/lib/db/schema";
 import { parseEnv } from "@/lib/env";
 import type { QaOutcome, RestoreVersionResponse, VersionView } from "@/lib/types";
-import { createProjectWithInitialRun, getProjectState, getPublicAppData } from "@/lib/server/projects";
+import { createProjectWithInitialRun, getProjectState, getPublicAppData, listProjects } from "@/lib/server/projects";
 import { publishProject } from "@/lib/server/publications";
 import { requireWorkspaceId } from "@/lib/server/workspace";
 import { GET as getVersionRoute } from "@/app/api/projects/[id]/versions/[versionId]/route";
@@ -139,6 +139,12 @@ describe("project and version integration", () => {
     expect(state?.latestRun?.status).toBe("queued");
     expect(state?.currentVersion).toBeNull();
     expect(await getProjectState(created.projectId, randomUUID())).toBeNull();
+
+    const listed = await listProjects(workspaceId);
+    expect(listed[0]).toMatchObject({
+      id: created.projectId,
+      currentVersionNumber: null,
+    });
   });
 
   it("serves, restores, and publishes versions through API routes with workspace isolation", async () => {
@@ -179,6 +185,7 @@ describe("project and version integration", () => {
 
     const state = await getProjectState(fixture.projectId, workspaceId);
     expect(state?.currentVersion?.number).toBe(3);
+    expect(state?.currentVersion?.html).toBe(v1Html);
     expect(state?.versions.map((version) => version.number)).toEqual([1, 2, 3]);
     expect(state?.project.brief).toEqual(planV1);
     expect(state?.project.summary).toBe(planV1.summary);

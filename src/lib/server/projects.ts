@@ -1,4 +1,5 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { cache } from "react";
 import type { AppConfig } from "@/lib/env";
 import { getDb } from "@/lib/db";
 import {
@@ -15,29 +16,44 @@ import type {
   ProjectState,
   PublicAppData,
 } from "@/lib/types";
-import { toMessageView, toRunSummary, toVersionMeta, toVersionView } from "./views";
+import { toMessageView, toRunSummary, toVersionMeta } from "./views";
 import { assertRunQuota } from "./runs";
 import { ensureWorkspace } from "./workspace";
 
 export async function listProjects(workspaceId: string): Promise<ProjectListItem[]> {
   const db = getDb();
+  // The sidebar and Home list only render these fields; avoid loading the
+  // (potentially large) project brief JSON just to discard it.
   const rows = await db
-    .select({ project: projects, versionNumber: versions.number })
+    .select({
+      id: projects.id,
+      name: projects.name,
+      summary: projects.summary,
+      createdAt: projects.createdAt,
+      updatedAt: projects.updatedAt,
+      versionNumber: versions.number,
+    })
     .from(projects)
     .leftJoin(versions, eq(versions.id, projects.currentVersionId))
     .where(eq(projects.workspaceId, workspaceId))
     .orderBy(desc(projects.updatedAt))
     .limit(60);
 
-  return rows.map(({ project, versionNumber }) => ({
-    id: project.id,
-    name: project.name,
-    summary: project.summary,
-    currentVersionNumber: versionNumber ?? null,
-    createdAt: project.createdAt.toISOString(),
-    updatedAt: project.updatedAt.toISOString(),
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    summary: row.summary,
+    currentVersionNumber: row.versionNumber ?? null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
   }));
 }
+
+/**
+ * Request-scoped wrapper used by the workspace layout and Home page so the
+ * sidebar list is loaded once per server render, not once per component.
+ */
+export const getWorkspaceProjects = cache(listProjects);
 
 export async function findProjectForWorkspace(
   projectId: string,
@@ -111,12 +127,29 @@ export async function getProjectState(
       .where(eq(messages.projectId, projectId))
       .orderBy(messages.createdAt, messages.id),
     db
-      .select()
+      .select({
+        id: versions.id,
+        number: versions.number,
+        summary: versions.summary,
+        parentVersionId: versions.parentVersionId,
+        authorAgent: versions.authorAgent,
+        createdAt: versions.createdAt,
+        // History metadata needs no HTML. Only the current version's HTML is
+        // sent to the browser, so avoid transferring every historical snapshot.
+        html: sql<string | null>`case when ${versions.id} = ${project.currentVersionId} then ${versions.html} else null end`,
+      })
       .from(versions)
       .where(eq(versions.projectId, projectId))
       .orderBy(versions.number),
     db
-      .select()
+      .select({
+        id: runs.id,
+        status: runs.status,
+        error: runs.error,
+        userMessageId: runs.userMessageId,
+        createdAt: runs.createdAt,
+        finishedAt: runs.finishedAt,
+      })
       .from(runs)
       .where(eq(runs.projectId, projectId))
       .orderBy(desc(runs.createdAt), desc(runs.id))
@@ -137,7 +170,9 @@ export async function getProjectState(
   let currentVersion: ProjectState["currentVersion"] = null;
   if (project.currentVersionId) {
     const currentRow = versionRows.find((row) => row.id === project.currentVersionId);
-    if (currentRow) currentVersion = toVersionView(currentRow);
+    if (currentRow && currentRow.html !== null) {
+      currentVersion = { ...toVersionMeta(currentRow), html: currentRow.html };
+    }
   }
 
   const latestRun = latestRunRows[0] ? toRunSummary(latestRunRows[0]) : null;
