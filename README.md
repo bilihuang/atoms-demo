@@ -363,6 +363,7 @@ pnpm test
 - 发布 Version 2：<https://atoms-demo-mu.vercel.app/s/IicJoqjQhfXstD4n>。
 - 用全新浏览器上下文打开公开页：应用可运行，不显示聊天/版本信息；作者私有的「线上验收待办 A」不可见。
 - 第一个公开访客新增「访客待办 C」，刷新后仍在；第二个访客既看不到作者的 A，也看不到访客一的 C。
+- P1-B 版本部分：线上在一个有 4 个历史版本的样例项目中切换到 Version 1、查看只读 HTML，再恢复 Version 2 为新快照 Version 5；页面与数据库当前版本一致，查看历史版本时对话输入处于锁定状态。
 - 验收期间无 console error / page error。
 
 本次本地浏览器走查（Chrome；功能路径使用 Mock 模式，另执行了上述真实模型 API 生成）记录：
