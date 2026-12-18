@@ -18,7 +18,7 @@ export interface AppConfig {
   limits: {
     maxPromptChars: number;
     maxRunsPerDay: number;
-    maxHtmlChars: number;
+    maxProjectChars: number;
     kvKeyMax: number;
     kvValueBytes: number;
     kvMaxKeys: number;
@@ -108,7 +108,14 @@ export function parseEnv(source: Record<string, string | undefined>): AppConfig 
     limits: {
       maxPromptChars: parsePositiveInt("MAX_PROMPT_CHARS", source.MAX_PROMPT_CHARS, 2_000, 20_000),
       maxRunsPerDay: parsePositiveInt("MAX_RUNS_PER_DAY", source.MAX_RUNS_PER_DAY, 20, 1_000),
-      maxHtmlChars: parsePositiveInt("MAX_HTML_CHARS", source.MAX_HTML_CHARS, 250_000, 2_000_000),
+      // New React project source limit. MAX_HTML_CHARS is accepted as a
+      // backward-compatible fallback for existing deployments.
+      maxProjectChars: parsePositiveInt(
+        "MAX_PROJECT_CHARS",
+        source.MAX_PROJECT_CHARS ?? source.MAX_HTML_CHARS,
+        200_000,
+        1_000_000,
+      ),
       kvKeyMax: 100,
       kvValueBytes: 64 * 1024,
       kvMaxKeys: 200,

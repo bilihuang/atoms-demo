@@ -186,7 +186,7 @@ export function HomeHero({ projects, maxPromptChars, mockMode }: HomeHeroProps) 
           </div>
 
           <p className="mt-4 text-[11px] text-paper/55">
-            无需注册 · 匿名工作区 · 生成的是单文件 Web 应用
+            无需注册 · 匿名工作区 · 生成的是 React + TypeScript 工程
           </p>
         </div>
 

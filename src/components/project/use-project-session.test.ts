@@ -150,7 +150,7 @@ function createVersionedState(): ProjectState {
       currentVersionId: version2.id,
     },
     versions: [version, version2],
-    currentVersion: { ...version2, html: "<html>v2</html>" },
+    currentVersion: { ...version2, html: "<html>v2</html>", files: null },
     latestRun: null,
   };
 }
@@ -163,6 +163,9 @@ afterEach(() => {
 
 describe("useProjectSession", () => {
   it("auto-starts a queued run, applies streamed events in order, and refreshes at success", async () => {
+    const eventFiles = {
+      "src/App.tsx": "export default function App() { return null; }",
+    };
     const events: RunEvent[] = [
       { type: "run.started", runId: "run-1" },
       { type: "message", message: planMessage },
@@ -171,7 +174,13 @@ describe("useProjectSession", () => {
       { type: "step", stepId: "william-1", agent: "william", label: "实现应用", status: "running", attempt: 1 },
       { type: "build.progress", agent: "william", attempt: 1, chars: 120, lines: 4 },
       { type: "qa", attempt: 1, outcome: qa },
-      { type: "version", version, html: "<html>app</html>", messageId: versionMessage.id },
+      {
+        type: "version",
+        version,
+        html: "<html>app</html>",
+        files: eventFiles,
+        messageId: versionMessage.id,
+      },
       { type: "message", message: versionMessage },
       {
         type: "run.completed",
@@ -205,7 +214,11 @@ describe("useProjectSession", () => {
     expect(result.current.project.name).toBe(plan.title);
     expect(result.current.project.brief).toEqual(plan);
     expect(result.current.project.currentVersionId).toBe(version.id);
-    expect(result.current.currentVersion).toEqual({ ...version, html: "<html>app</html>" });
+    expect(result.current.currentVersion).toEqual({
+      ...version,
+      html: "<html>app</html>",
+      files: eventFiles,
+    });
     expect(result.current.latestRun?.status).toBe("succeeded");
     expect(result.current.latestRun?.finishedAt).not.toBeNull();
     expect(result.current.activeRunId).toBeNull();
@@ -270,7 +283,7 @@ describe("useProjectSession", () => {
       const url = String(input);
       if (url === "/api/projects/project-1/versions/version-1") {
         const payload: VersionResponse = {
-          version: { ...version, html: "<html>v1</html>" },
+          version: { ...version, html: "<html>v1</html>", files: null },
         };
         return jsonResponse(payload, 200);
       }
@@ -332,7 +345,7 @@ describe("useProjectSession", () => {
         summary: version3.summary,
       },
       versions: [version, version2, version3],
-      currentVersion: { ...version3, html: "<html>v1</html>" },
+      currentVersion: { ...version3, html: "<html>v1</html>", files: null },
       messages: [userMessage, restoredMessage],
     };
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -342,7 +355,7 @@ describe("useProjectSession", () => {
         init?.method === "POST"
       ) {
         const payload: RestoreVersionResponse = {
-          version: { ...version3, html: "<html>v1</html>" },
+          version: { ...version3, html: "<html>v1</html>", files: null },
           message: restoredMessage,
         };
         return jsonResponse(payload, 201);

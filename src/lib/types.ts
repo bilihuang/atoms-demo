@@ -58,8 +58,12 @@ export interface VersionMeta {
   createdAt: string;
 }
 
+export type ProjectFiles = Record<string, string>;
+
 export interface VersionView extends VersionMeta {
   html: string;
+  /** Full Vite/React project source for React versions; null for legacy HTML versions. */
+  files: ProjectFiles | null;
 }
 
 export interface RunSummary {
@@ -152,7 +156,13 @@ export type RunEvent =
   | { type: "build.progress"; agent: "william"; attempt: number; chars: number; lines: number }
   | { type: "qa"; attempt: number; outcome: QaOutcome }
   | { type: "message"; message: MessageView }
-  | { type: "version"; version: VersionMeta; html: string; messageId: string }
+  | {
+      type: "version";
+      version: VersionMeta;
+      html: string;
+      files: ProjectFiles | null;
+      messageId: string;
+    }
   | {
       type: "run.completed";
       runId: string;

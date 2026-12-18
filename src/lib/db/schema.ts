@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { ProjectPlan } from "@/lib/agents/schemas";
 import type { AgentId } from "@/lib/agents/team";
-import type { MessageData, MessageKind, MessageRole, RunStatus } from "@/lib/types";
+import type { MessageData, MessageKind, MessageRole, ProjectFiles, RunStatus } from "@/lib/types";
 
 const createdAtColumn = () =>
   timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull();
@@ -102,7 +102,10 @@ export const versions = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     number: integer("number").notNull(),
+    // Compiled preview HTML. Legacy single-file versions also keep source here.
     html: text("html").notNull(),
+    // Nullable for legacy HTML versions; React versions store the full project.
+    files: jsonb("files").$type<ProjectFiles | null>(),
     summary: text("summary").notNull(),
     plan: jsonb("plan").$type<ProjectPlan>().notNull(),
     authorAgent: text("author_agent").$type<"william">().notNull().default("william"),

@@ -1,5 +1,5 @@
 import type { Message, Run, Version } from "@/lib/db/schema";
-import type { MessageView, RunSummary, VersionMeta, VersionView } from "@/lib/types";
+import type { MessageView, ProjectFiles, RunSummary, VersionMeta, VersionView } from "@/lib/types";
 
 export function toMessageView(row: Message): MessageView {
   return {
@@ -29,8 +29,10 @@ export function toVersionMeta(row: VersionMetaFields): VersionMeta {
   };
 }
 
-export function toVersionView(row: VersionMetaFields & { html: string }): VersionView {
-  return { ...toVersionMeta(row), html: row.html };
+export function toVersionView(
+  row: VersionMetaFields & { html: string; files: ProjectFiles | null },
+): VersionView {
+  return { ...toVersionMeta(row), html: row.html, files: row.files };
 }
 
 type RunSummaryFields = Pick<

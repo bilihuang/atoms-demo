@@ -1,7 +1,7 @@
 import type { ProjectPlan, QaReview } from "./schemas";
 import type { JsonTask, LlmMessage, LlmProvider, ModelCallOptions, StreamCallOptions } from "./gateway";
 import { LlmError } from "./gateway";
-import { MOCK_APP_HTML } from "./mock-app";
+import { MOCK_PROJECT_SOURCE } from "./mock-app";
 
 const MOCK_PLAN: ProjectPlan = {
   title: "Daylist · 今日待办",
@@ -53,17 +53,17 @@ async function mockStream(
   options: StreamCallOptions,
 ): Promise<string> {
   void _messages;
-  const chunkSize = Math.max(180, Math.ceil(MOCK_APP_HTML.length / 14));
-  for (let index = 0; index < MOCK_APP_HTML.length; index += chunkSize) {
+  const chunkSize = Math.max(180, Math.ceil(MOCK_PROJECT_SOURCE.length / 14));
+  for (let index = 0; index < MOCK_PROJECT_SOURCE.length; index += chunkSize) {
     if (options.signal?.aborted) {
       throw new LlmError("生成已取消", { code: "aborted", retryable: false });
     }
-    const chunk = MOCK_APP_HTML.slice(index, index + chunkSize);
+    const chunk = MOCK_PROJECT_SOURCE.slice(index, index + chunkSize);
     options.onDelta?.(chunk);
     await wait(24, options.signal);
   }
   options.onFinish?.({ finishReason: "stop" });
-  return MOCK_APP_HTML;
+  return MOCK_PROJECT_SOURCE;
 }
 
 /**

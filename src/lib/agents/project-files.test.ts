@@ -1,0 +1,155 @@
+import { describe, expect, it } from "vitest";
+import {
+  editableProjectFiles,
+  formatProjectFiles,
+  mergeProjectFiles,
+  normalizeProjectPath,
+  parseGeneratedFiles,
+  prepareGeneratedFiles,
+} from "./project-files";
+
+const appSource = `import { useEffect, useState } from "react";
+
+export default function App() {
+  const [items, setItems] = useState<string[]>([]);
+  useEffect(() => {
+    void window.atoms.storage.get("todos").then((value) => {
+      if (Array.isArray(value)) setItems(value.map(String));
+    });
+  }, []);
+  return <main>{items.length}</main>;
+}
+`;
+
+const generated = {
+  "src/App.tsx": appSource,
+  "src/components/Row.tsx": `export default function Row({ label }: { label: string }) {\n  return <span>{label}</span>;\n}\n`,
+  "src/styles.css": "main { padding: 24px; }\n",
+};
+
+const options = { maxChars: 200_000, dataKeys: ["todos"] as const };
+
+function codesOf(rawFiles: Record<string, string>, opts = options): string[] {
+  return prepareGeneratedFiles(rawFiles, opts).issues.map((issue) => issue.code);
+}
+
+describe("project file format", () => {
+  it("round-trips file blocks and preserves multiple source files", () => {
+    const output = formatProjectFiles(generated);
+    const parsed = parseGeneratedFiles(output);
+
+    expect(parsed.issues).toEqual([]);
+    expect(parsed.truncated).toBe(false);
+    expect(parsed.files).toEqual(generated);
+    expect(parsed.files["src/components/Row.tsx"]).toContain("export default function Row");
+  });
+
+  it("tolerates headings without FILE and an outer markdown fence", () => {
+    const manual = [
+      "### src/App.tsx",
+      "```tsx",
+      "export default function App() { return <main>Hi</main>; }",
+      "```",
+      "### src/styles.css",
+      "```css",
+      "main { color: red; }",
+      "```",
+    ].join("\n");
+    const wrapped = "```markdown\n" + manual + "\n```";
+    const parsed = parseGeneratedFiles(wrapped);
+
+    expect(Object.keys(parsed.files)).toEqual(["src/App.tsx", "src/styles.css"]);
+    expect(parsed.issues).toEqual([]);
+  });
+
+  it("reports a missing closing fence as a truncated candidate", () => {
+    const output = formatProjectFiles(generated);
+    const parsed = parseGeneratedFiles(output.replace(/\n```\s*$/, "\n"));
+    expect(parsed.truncated).toBe(true);
+    expect(parsed.issues.some((issue) => issue.code === "unclosed-file-fence")).toBe(true);
+  });
+
+  it("reports duplicate paths and missing file blocks", () => {
+    const duplicate = "### FILE: src/App.tsx\n```tsx\nconst a = 1;\n```\n### FILE: src/App.tsx\n```tsx\nconst a = 2;\n```";
+    const duplicateParsed = parseGeneratedFiles(duplicate);
+    expect(duplicateParsed.issues.some((issue) => issue.code === "duplicate-file")).toBe(true);
+
+    const empty = parseGeneratedFiles("I could not generate an app.");
+    expect(empty.files).toEqual({});
+    expect(empty.issues.some((issue) => issue.code === "no-file-blocks")).toBe(true);
+  });
+
+  it("normalizes safe paths and rejects traversal", () => {
+    expect(normalizeProjectPath("./src/App.tsx")).toBe("src/App.tsx");
+    expect(normalizeProjectPath("src\\components\\Row.tsx")).toBe("src/components/Row.tsx");
+    expect(normalizeProjectPath("../evil.tsx")).toBeNull();
+    expect(normalizeProjectPath("/absolute.tsx")).toBeNull();
+  });
+});
+
+describe("project file contract", () => {
+  it("accepts a valid React project and supplies fixed scaffolding", () => {
+    const prepared = prepareGeneratedFiles(generated, options);
+    expect(prepared.issues).toEqual([]);
+    const merged = mergeProjectFiles(prepared.files);
+    expect(merged["src/main.tsx"]).toContain('import App from "./App"');
+    expect(merged["package.json"]).toContain('"react"');
+    expect(Object.keys(editableProjectFiles(merged))).toContain("src/App.tsx");
+  });
+
+  it("requires App.tsx, styles.css, and a default export", () => {
+    expect(codesOf({ "src/styles.css": "main {}" })).toContain("missing-app");
+    expect(codesOf({ "src/App.tsx": appSource })).toContain("missing-styles");
+    expect(
+      codesOf({
+        "src/App.tsx": "export function App() { return null; }",
+        "src/styles.css": "main {}",
+      }),
+    ).toContain("missing-default-export");
+  });
+
+  it("ignores generated scaffold files", () => {
+    const prepared = prepareGeneratedFiles(
+      { ...generated, "package.json": '{"name":"bad"}', "src/main.tsx": "broken" },
+      options,
+    );
+    expect(prepared.files["package.json"]).toBeUndefined();
+    expect(prepared.files["src/main.tsx"]).toBeUndefined();
+    expect(prepared.issues.find((issue) => issue.code === "scaffold-file-ignored")?.severity).toBe("nit");
+  });
+
+  it("rejects traversal, unsupported files, and oversized projects", () => {
+    expect(codesOf({ ...generated, "../evil.tsx": "boom" })).toContain("invalid-path");
+    expect(codesOf({ ...generated, "src/App.html": "<div />" })).toContain("unsupported-file");
+    expect(codesOf(generated, { ...options, maxChars: 10 })).toContain("project-too-large");
+  });
+
+  it("enforces offline, sandbox, and storage constraints", () => {
+    const withStorage = { ...generated };
+    expect(codesOf(withStorage)).not.toContain("missing-storage");
+
+    const network = {
+      ...generated,
+      "src/App.tsx": appSource + "\nfetch('/api');\n",
+    };
+    expect(codesOf(network)).toContain("network-api");
+
+    const cookie = {
+      ...generated,
+      "src/App.tsx": appSource + "\ndocument.cookie;\n",
+    };
+    expect(codesOf(cookie)).toContain("cookie-access");
+
+    const external = {
+      ...generated,
+      "src/styles.css": "main { background: url(https://example.com/a.png); }\n",
+    };
+    expect(codesOf(external)).toContain("external-url");
+
+    const noStorage = {
+      ...generated,
+      "src/App.tsx": "export default function App() { return <main>Hi</main>; }",
+    };
+    expect(codesOf(noStorage)).toContain("missing-storage");
+  });
+});

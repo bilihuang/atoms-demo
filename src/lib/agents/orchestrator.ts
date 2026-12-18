@@ -1,11 +1,20 @@
 import type { ZodType } from "zod";
-import type { MessageView, QaIssue, QaOutcome, RunEvent } from "@/lib/types";
-import { extractHtmlDocument, validateHtmlCandidate } from "@/lib/html";
+import type {
+  MessageView,
+  ProjectFiles,
+  QaIssue,
+  QaOutcome,
+  RunEvent,
+} from "@/lib/types";
+import { compileProject, type CompileProjectResult } from "./project-compiler";
 import {
-  buildBuildMessages,
-  buildPlanMessages,
-  buildReviewMessages,
-} from "./prompts";
+  formatProjectFiles,
+  mergeProjectFiles,
+  parseGeneratedFiles,
+  prepareGeneratedFiles,
+  type ProjectIssue,
+} from "./project-files";
+import { buildBuildMessages, buildPlanMessages, buildReviewMessages } from "./prompts";
 import {
   projectPlanSchema,
   qaReviewSchema,
@@ -37,7 +46,7 @@ export class QaFailureError extends PipelineError {
 }
 
 export interface PipelineLimits {
-  maxHtmlChars: number;
+  maxProjectChars: number;
   maxOutputTokens: number;
   jsonTimeoutMs: number;
   buildTimeoutMs: number;
@@ -52,7 +61,11 @@ export interface PipelineHooks {
 export interface PipelineInput {
   userPrompt: string;
   brief: ProjectPlan | null;
-  currentVersion: { number: number; summary: string; html: string } | null;
+  currentVersion: {
+    number: number;
+    summary: string;
+    files: ProjectFiles | null;
+  } | null;
   provider: LlmProvider;
   semanticReview: boolean;
   signal: AbortSignal;
@@ -63,15 +76,26 @@ export interface PipelineInput {
 export interface PipelineResult {
   plan: ProjectPlan;
   planMessage: MessageView;
+  files: ProjectFiles;
   html: string;
   qa: QaOutcome;
 }
 
 interface RawCandidate {
-  candidate: string;
-  extracted: boolean;
-  /** finish_reason was "length", or the candidate has no closing </html> tag. */
+  /** Raw model output, kept so malformed candidates can be repaired. */
+  output: string;
+  /** Normalized editable source files; null when nothing parseable was produced. */
+  files: ProjectFiles | null;
+  /** Parse and deterministic validation issues. */
+  issues: ProjectIssue[];
+  /** finish_reason was "length" or a file block was left open. */
   truncated: boolean;
+}
+
+interface ReviewedCandidate {
+  qa: QaOutcome;
+  /** Compiled preview HTML, present only when compilation succeeded. */
+  html: string | null;
 }
 
 function describeError(error: unknown): string {
@@ -94,7 +118,7 @@ function countLines(text: string): number {
   return lines;
 }
 
-function rulesToQaIssues(issues: ReturnType<typeof validateHtmlCandidate>): QaIssue[] {
+function rulesToQaIssues(issues: ProjectIssue[]): QaIssue[] {
   return issues.map((issue) => ({
     severity: issue.severity,
     title: issue.title,
@@ -111,6 +135,13 @@ function reviewToQaIssues(review: QaReview): QaIssue[] {
     requirement: issue.requirement,
     source: "review",
   }));
+}
+
+function repairOutput(candidate: RawCandidate): string {
+  if (candidate.files && Object.keys(candidate.files).length > 0) {
+    return formatProjectFiles(candidate.files);
+  }
+  return candidate.output;
 }
 
 /**
@@ -221,7 +252,10 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
     return { plan: normalizedPlan, message };
   });
 
-  async function buildCandidate(attempt: number, repair?: RawCandidate & { issues: QaIssue[] }): Promise<RawCandidate> {
+  async function buildCandidate(
+    attempt: number,
+    repair?: { candidate: RawCandidate; issues: QaIssue[] },
+  ): Promise<RawCandidate> {
     return runStep(
       {
         stepId: `build-${attempt}`,
@@ -236,10 +270,10 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
           currentVersion: attempt === 1 ? input.currentVersion : null,
           repair: repair
             ? {
-                candidateHtml: repair.candidate,
+                candidateOutput: repairOutput(repair.candidate),
                 issues: repair.issues,
                 attempt,
-                truncated: repair.truncated,
+                truncated: repair.candidate.truncated,
               }
             : undefined,
         });
@@ -283,15 +317,24 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
         chars = streamed.length;
         lines = countLines(streamed);
         emitProgress();
-        const extracted = extractHtmlDocument(streamed);
-        const candidate = extracted ?? streamed;
-        const truncated = finishReason === "length" || !/<\/html>/i.test(candidate);
-        return { candidate, extracted: extracted !== null, truncated };
+
+        const parsed = parseGeneratedFiles(streamed);
+        const prepared = prepareGeneratedFiles(parsed.files, {
+          maxChars: input.limits.maxProjectChars,
+          dataKeys: plan.plan.dataKeys,
+        });
+        const files = Object.keys(prepared.files).length > 0 ? prepared.files : null;
+        return {
+          output: streamed,
+          files,
+          issues: [...parsed.issues, ...prepared.issues],
+          truncated: finishReason === "length" || parsed.truncated,
+        };
       },
     );
   }
 
-  async function reviewCandidate(candidate: RawCandidate, attempt: number): Promise<QaOutcome> {
+  async function reviewCandidate(candidate: RawCandidate, attempt: number): Promise<ReviewedCandidate> {
     return runStep(
       {
         stepId: `review-${attempt}`,
@@ -300,25 +343,30 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
         attempt,
       },
       async () => {
-        const ruleIssues = rulesToQaIssues(
-          validateHtmlCandidate(candidate.candidate, {
-            maxChars: input.limits.maxHtmlChars,
-            dataKeys: plan.plan.dataKeys,
-          }),
-        );
+        const ruleIssues = rulesToQaIssues(candidate.issues);
+        let compiled: CompileProjectResult | null = null;
 
-        const ruleHasBlocking = ruleIssues.some((issue) => issue.severity === "blocking");
+        if (candidate.files && Object.keys(candidate.files).length > 0) {
+          compiled = await compileProject({
+            files: mergeProjectFiles(candidate.files),
+            title: plan.plan.title ?? "Generated App",
+          });
+        }
+
+        const compileIssues = compiled && !compiled.ok ? rulesToQaIssues(compiled.issues) : [];
+        const allRuleIssues = [...ruleIssues, ...compileIssues];
+        const ruleHasBlocking = allRuleIssues.some((issue) => issue.severity === "blocking");
         let semanticReview: QaReview | null = null;
         let semanticChecked = false;
 
-        if (!ruleHasBlocking && input.semanticReview) {
+        if (!ruleHasBlocking && input.semanticReview && candidate.files) {
           semanticChecked = true;
           semanticReview = await callJson(
             "review",
             buildReviewMessages({
               userPrompt: input.userPrompt,
               plan: plan.plan,
-              html: candidate.candidate,
+              files: mergeProjectFiles(candidate.files),
             }),
             qaReviewSchema,
             "neve 的复核结果格式不符合要求",
@@ -326,7 +374,7 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
         }
 
         const semanticIssues = semanticReview ? reviewToQaIssues(semanticReview) : [];
-        const issues = [...ruleIssues, ...semanticIssues];
+        const issues = [...allRuleIssues, ...semanticIssues];
         const hasBlocking = issues.some((issue) => issue.severity === "blocking");
         const outcome: QaOutcome = {
           verdict: hasBlocking ? "fix" : "pass",
@@ -337,37 +385,43 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
           summary: semanticReview?.summary,
         };
         hooks.emit({ type: "qa", attempt, outcome });
-        return outcome;
+        return {
+          qa: outcome,
+          html: compiled?.ok ? compiled.preview.html : null,
+        };
       },
     );
   }
 
   let candidate = await buildCandidate(1);
-  let qa = await reviewCandidate(candidate, 1);
+  let reviewed = await reviewCandidate(candidate, 1);
 
-  if (qa.verdict === "fix") {
+  if (reviewed.qa.verdict === "fix") {
     const repair = await buildCandidate(2, {
-      candidate: candidate.candidate,
-      extracted: candidate.extracted,
-      issues: qa.issues,
-      truncated: candidate.truncated,
+      candidate,
+      issues: reviewed.qa.issues,
     });
-    const repairedQa = await reviewCandidate(repair, 2);
-    if (repairedQa.verdict === "fix") {
-      throw new QaFailureError("neve 在修复后仍未通过验收", { ...repairedQa, repaired: true }, repair.truncated);
+    const repaired = await reviewCandidate(repair, 2);
+    if (repaired.qa.verdict === "fix") {
+      throw new QaFailureError(
+        "neve 在修复后仍未通过验收",
+        { ...repaired.qa, repaired: true },
+        repair.truncated,
+      );
     }
     candidate = repair;
-    qa = { ...repairedQa, repaired: true };
+    reviewed = repaired;
   }
 
-  if (!candidate.extracted) {
-    throw new PipelineError("william 的输出不是完整 HTML 文档", "invalid-html");
+  if (!candidate.files || !reviewed.html) {
+    throw new PipelineError("william 没有生成可编译的 React 工程", "invalid-project");
   }
 
   return {
     plan: plan.plan,
     planMessage: plan.message,
-    html: candidate.candidate,
-    qa,
+    files: mergeProjectFiles(candidate.files),
+    html: reviewed.html,
+    qa: reviewed.qa,
   };
 }

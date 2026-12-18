@@ -71,16 +71,43 @@ describe("CodeView", () => {
       value: { writeText },
     });
     const html = "<!DOCTYPE html>\n<html><body>demo</body></html>";
-    render(<CodeView html={html} versionNumber={2} />);
+    render(<CodeView files={null} html={html} versionNumber={2} />);
 
     expect(
-      screen.getByRole("region", { name: "Version 2 的 HTML 源代码（只读）" }),
+      screen.getByRole("region", { name: "Version 2 的项目源代码（只读）" }),
     ).toBeTruthy();
-    expect(screen.getByRole("region", { name: "HTML 代码内容" }).textContent).toContain(
+    expect(screen.getByRole("region", { name: "源代码内容" }).textContent).toContain(
       "<!DOCTYPE html>",
     );
-    fireEvent.click(screen.getByRole("button", { name: "复制完整 HTML 代码" }));
+    fireEvent.click(screen.getByRole("button", { name: "复制当前文件" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(html));
-    expect(await screen.findByText("已复制")).toBeTruthy();
+    expect(await screen.findByText("已复制当前文件")).toBeTruthy();
+  });
+
+  it("shows a file tree and switches the selected source file", async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    const files = {
+      "src/App.tsx": "export default function App() { return <main>App</main>; }",
+      "src/components/Header.tsx": "export default function Header() { return <h1>Header</h1>; }",
+      "src/styles.css": "main { color: red; }",
+    };
+    render(<CodeView files={files} html="<!doctype html><html></html>" versionNumber={3} />);
+
+    expect(screen.getByText("React 工程")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "工程文件" })).toBeTruthy();
+    expect(screen.getByText("src/App.tsx")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Header.tsx" }));
+    expect(screen.getByText("src/components/Header.tsx")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "源代码内容" }).textContent).toContain(
+      "export default function Header",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "复制当前文件" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(files["src/components/Header.tsx"]));
   });
 });

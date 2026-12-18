@@ -231,6 +231,7 @@ export function PreviewPanel({
           showCode ? (
             <CodeView
               key={version.id}
+              files={version.files}
               html={version.html}
               versionNumber={version.number}
             />

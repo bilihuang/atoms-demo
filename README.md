@@ -2,11 +2,11 @@
 
 **From a sentence to a working app.**
 
-一个非官方的 Atoms-like 演示：把一句自然语言需求交给 bili、william、neve 三个智能体角色，得到可在浏览器里直接操作、能保存数据、能继续修改、也能发布成公开链接的单文件 Web 应用。
+一个非官方的 Atoms-like 演示：把一句自然语言需求交给 bili、william、neve 三个智能体角色，得到可在浏览器里直接操作、能保存数据、能继续修改、也能发布成公开链接的 React + TypeScript Web 应用。
 
 > 这不是 Atoms 官方产品。界面、文案与视觉均为独立设计，没有使用官方 logo、头像或素材。
 >
-> 当前状态：P0 + P1-A 已完整交付，P1-B 已完成版本切换/恢复与只读代码查看；代码已推送到公开仓库，Vercel + Neon 线上部署与线上浏览器验收已通过。
+> 当前状态：P0 + P1-A 已完整交付；P1-B 已完成版本切换/恢复、React 多文件工程生成与文件树式只读代码查看；代码已推送到公开仓库，Vercel + Neon 线上部署与线上浏览器验收已通过。
 >
 > 实现思路、当前完成度与后续优先级：[交付说明](<docs/DELIVERY.md>)。
 
@@ -24,7 +24,7 @@
 
 1. 用户用自然语言描述需求。
 2. bili 把需求整理成可验收的计划。
-3. william 写出一个真的能运行的单文件 HTML/CSS/JS 应用。
+3. william 写出一个真的能运行的 Vite + React + TypeScript 工程；平台脚手架固定，服务端用 esbuild 把它编译成沙箱可运行的预览。
 4. neve 做规则检查和轻量语义复核；不通过就驱动一次修复，再复验。
 5. 用户直接在沙箱预览里点击、输入、刷新，生成应用的数据写到 PostgreSQL。
 6. 用户继续对话迭代，每个成功版本都成为不可变快照。
@@ -76,7 +76,7 @@ Mock 生成较快；真实模型下步骤会明显更慢。生成过程中可以
 | 角色 | 身份 | 负责 | 产出 |
 | --- | --- | --- | --- |
 | **bili** | Team Lead / 策划 | 拆解用户意图、定义验收点、决定数据键 | JSON 任务简报：标题、摘要、步骤、验收点、dataKeys |
-| **william** | Engineer | 唯一代码作者；流式写出完整单文件应用；在 neve 要求后最多修复一次 | 完整 HTML 文档（内联 CSS/JS） |
+| **william** | Engineer | 唯一代码作者；流式写出完整 React 源文件；在 neve 要求后最多修复一次 | 完整 React 工程源文件（`src/App.tsx`、样式、可选组件） |
 | **neve** | QA / 验收 | 确定性规则检查 + 可选的轻量语义复核；发现问题时驱动一次 william 修复并复检 | QA 结果、问题清单、通过/不通过 |
 
 关键约束：
@@ -92,7 +92,7 @@ Mock 生成较快；真实模型下步骤会明显更慢。生成过程中可以
 
 ### 1. 单体全栈 Next.js
 
-- Next.js 16 App Router、React 19、TypeScript、Tailwind CSS 4。
+- Next.js 16 App Router、React 19、TypeScript、Tailwind CSS 4；生成工程由 esbuild 编译成预览。
 - Route Handlers 处理项目、运行、KV、发布和 SSE。
 - 服务端组件读取初始项目状态；客户端 `useProjectSession` 负责运行事件状态机和恢复。
 - PostgreSQL 16 + Drizzle ORM；本地 Docker，线上目标 Neon。
@@ -119,15 +119,16 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 
 ### 4. 生成应用契约
 
-生成产物是自包含单文件 HTML：
+生成产物是完整的 Vite + React + TypeScript 多文件工程：
 
-- 只能用内联样式和脚本，不引用外部脚本/样式/图片/字体；
+- 平台提供固定脚手架：`package.json`、`index.html`、`vite.config.ts`、`tsconfig.json`、`src/main.tsx` 和运行时类型声明；模型只生成 `src/App.tsx`、`src/styles.css` 及可选的 `src/**` 组件/hooks。
+- 只能导入 React / React DOM 和相对模块；不支持任意 npm 依赖、外部 URL、网络请求和历史浏览器存储 API。
 - 不使用 `fetch`、XHR、WebSocket、`localStorage`、cookie、`eval`、`alert/confirm/prompt` 等；
 - 持久化统一使用注入的 `window.atoms.storage`；
 - 必须响应式、可键盘操作、带种子数据和空/错误状态；
-- 通过规则检查与语义复核后保存为不可变版本。
+- 服务端用 esbuild 把 `src/main.tsx` 编译成内联 JS/CSS 的自包含预览 HTML，再经过规则检查、编译检查和可选的语义复核；全部通过后才保存为不可变版本。
 
-保存的是模型原始 HTML；CSP 和运行时脚本在**渲染时**注入，因此运行时可以独立升级，不会污染版本快照。
+版本同时保存完整的 React 源文件（`files` JSONB）和编译后的预览 HTML。CSP 和运行时脚本仍在**渲染时**注入，因此运行时可以独立升级；旧版本只有单文件 HTML 时仍保留兼容，代码查看回退为单个 `index.html`。
 
 ### 5. 沙箱预览
 
@@ -138,7 +139,7 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 - 运行时在应用脚本前注入 `window.atoms.storage`，只通过 `postMessage` 与宿主通信；
 - 宿主只接受来自当前 iframe `contentWindow` 的消息，并用 Zod 校验消息结构；
 - 运行时的 15 秒超时把存储失败变成可被生成应用捕获的 rejection；
-- 宿主不会执行生成代码的文本；生成 HTML 也不会进入主文档。
+- 宿主不会执行生成代码的文本；编译后的预览文档也不会进入主文档。
 
 ### 6. 生成应用数据
 
@@ -164,13 +165,13 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 - 预览工具栏中的版本号可以打开版本历史；可以切换到任意历史版本查看，预览切换不会改变当前版本。
 - 查看历史版本时，对话输入会暂停，避免基于错误的基础版本继续迭代；可以在提示条或版本历史中返回当前版本。
 - “恢复为当前”会用旧版本内容创建一个新的当前版本快照：版本号递增，原历史版本保持不变，之后的迭代从恢复后的内容继续。
-- 代码按钮以只读方式显示当前预览版本的完整 HTML，包含行号、字符数和复制功能；代码只作为文本展示，不进入宿主 DOM，也不提供在线编辑。
+- 代码按钮以只读方式显示当前预览版本的文件树和选中文件内容，包含行号、字符数和“复制当前文件”；默认打开 `src/App.tsx`。旧的单文件版本显示单个 `index.html`。代码只作为文本展示，不进入宿主 DOM，也不提供在线编辑。
 
 ### 9. 工作台导航与加载
 
 - Home 和项目页共享持久化的工作区布局，左侧栏在导航时保持挂载；路由级 loading 在点击后立即显示与目标页面匹配的骨架。
 - Home 链接完整预取；项目列表前 4 个最近项目完整预取，其余项目在悬停或键盘聚焦时预取，点击时始终有即时加载反馈。
-- 项目页只请求当前版本的 HTML，历史版本只取元数据；项目列表不读取 brief；侧边栏和 Home 在单次渲染内复用项目列表查询。
+- 项目页只请求当前版本的编译 HTML 与源文件，历史版本只取元数据；项目列表不读取 brief；侧边栏和 Home 在单次渲染内复用项目列表查询。
 - 新建项目完成导航后刷新工作区布局，新项目会立即出现在侧边栏，而不必等待第一次生成结束。
 
 ## 数据模型
@@ -181,7 +182,7 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 | `projects` | 项目 | `workspaceId`、标题/摘要、`brief` JSON、`currentVersionId` |
 | `messages` | 对话与交付物 | role、agent、kind（text/plan/version）、content、data JSON |
 | `runs` | 一次生成任务 | status（queued/running/succeeded/failed/cancelled）、plan、error、起止时间；项目级活跃运行唯一索引 |
-| `versions` | 不可变版本快照 | `(projectId, number)` 唯一、html、summary、plan、parentVersionId |
+| `versions` | 不可变版本快照 | `(projectId, number)` 唯一、html（编译预览）、files（React 源文件 JSONB，旧版本为 null）、summary、plan、parentVersionId |
 | `app_kv` | 生成应用数据 | `(namespace, key)` 主键、jsonb value、updatedAt |
 | `publications` | 公开链接 | projectId 唯一、slug 唯一、versionId |
 
@@ -191,9 +192,9 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 
 | 选择 | 原因 | 代价 |
 | --- | --- | --- |
-| 单文件 HTML，而不是多文件/框架工程 | 沙箱预览、静态校验、版本快照、公开页都更可靠，也贴合 Atoms 的原型体验 | 不支持 React/Vue、npm 依赖、真实后端、复杂构建；复杂应用需要手动改成单文件 |
+| React + Vite 多文件工程，服务端 esbuild 编译预览 | 产物有真实的工程结构与文件树；React 组件、类型和样式边界清晰，同时仍保持离线沙箱、不可变版本和公开分享 | 固定 React/TypeScript 技术栈；只允许 React 依赖与相对模块，不支持任意 npm/真实后端；编译后的预览 HTML 明显大于单文件原型；运行时依赖 esbuild 与 React 客户端资源 |
 | 自研 TS 流水线，而不是 Agent 框架 | 流程短、事件可见、可测试、依赖少；中止/修复/落库时机完全可控 | 没有现成的观测、记忆、工具生态；后续扩展需要自己补 |
-| 每次生成完整 HTML，而不是增量 patch | 一个版本就是一个自包含事实来源；QA 与发布都简单 | token 更多、存储更大、模型需要重写整个文件 |
+| 每次生成完整项目，而不是增量 patch | 一个版本保存完整源文件与编译预览，QA、版本恢复和发布都基于同一快照 | token 更多、存储更大、模型需要重写全部源文件 |
 | 最多一轮修复 | 成本/时延可控，避免死循环 | 复杂问题可能修一轮仍失败；失败时只保留旧版本和错误入口 |
 | 匿名 cookie 身份 | 无需注册，首次体验最短 | 不是账户安全边界；清 cookie 或换设备无法恢复；测试环境/生产隐私需注意 |
 | 公开页数据按访客隔离 | 避免把 A 的公开输入暴露给 B，且更符合“公开 Demo”语义 | 公开协作/共享状态需要额外设计 |
@@ -213,14 +214,15 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 - [x] 沙箱 iframe、CSP、运行时注入、`window.atoms.storage`、项目 KV 与公开 KV
 - [x] 桌面/移动预览切换、刷新、Console 错误/警告捕获、发布/更新发布、访客隔离
 - [x] 工作台导航：持久侧边栏、路由级加载骨架、项目预取和项目状态查询裁剪
-- [x] P1-B（部分）：版本历史/切换、旧版本恢复为新快照、只读 HTML 代码查看
-- [x] 103 个测试（101 个单元/组件测试 + 2 个 API/数据库集成测试；19 个测试文件）
+- [x] React + TypeScript 多文件工程生成：固定 Vite 脚手架、源文件解析/规则校验、esbuild 编译、版本与公开页兼容
+- [x] P1-B（部分）：版本历史/切换、旧版本恢复为新快照、只读文件树代码查看（兼容旧 HTML 版本）
+- [x] 105 个测试（103 个单元/组件测试 + 2 个 API/数据库集成测试；20 个测试文件）
 - [x] GitHub Actions CI：迁移 + lint + typecheck + 单元/组件测试 + 集成测试 + 生产构建
 - [x] `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm test:integration`、`pnpm build` 通过
 - [x] 生产 `Dockerfile` + `.dockerignore`（standalone、非 root、容器健康检查）
 - [x] OpenSpec 收尾：旧 change 归档；新增 `add-version-history-and-code-view` 并归档；主 specs 同步并通过 `openspec validate --all --strict`
 - [x] 用 Chrome 实际走查：键盘新建、API 错误保留输入、失败后重试、停止生成、发布状态、公开页数据
-- [x] 安全自查：仓库无真实密钥/本机路径；密钥只在服务端环境变量；生成 HTML 隔离；错误响应不泄露内部异常
+- [x] 安全自查：仓库无真实密钥/本机路径；密钥只在服务端环境变量；React 源文件与编译预览隔离；错误响应不泄露内部异常
 - [x] 推送到公开仓库 `bilihuang/atoms-demo`（默认分支 `master`）
 - [x] 真实 DeepSeek 端到端生成（本地：QA 发现 2 个问题后触发修复并最终通过；线上：简单待办生成约 36.6 秒）
 - [x] Vercel + Neon 线上部署（真实 DeepSeek 与 Neon 连接），线上浏览器验收通过
@@ -229,7 +231,7 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 
 - [ ] P1-B 其余项：Console 错误一键交给 AI 修复、生成应用数据面板
 - [ ] 可选：Playwright 在 mock 模式下跑完整浏览器冒烟
-- [ ] 登录/跨设备恢复、多人协作、多文件/框架生成、队列与断线续生成
+- [ ] 登录/跨设备恢复、多人协作、更大范围的多文件/依赖/后端生成、队列与断线续生成
 - [ ] Caddy/反向代理与自动 TLS 编排（生产 Dockerfile 已提供，见下方自托管章节）
 
 ## 后续我会做什么
@@ -240,7 +242,7 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 2. **运行可靠性**：增加运行恢复/清理策略（平台超时或进程被杀后的悬挂 run）、SSE 断线续接、请求队列；评估 Vercel 函数时长上限，必要时把长任务拆成 plan / build / verify 多段。
 3. **QA 与测试**：把本次手工浏览器走查变成 CI 里的 Playwright 冒烟；继续补充配额、发布与流式路由的数据库集成测试；增加生成代码的可访问性检查。
 4. **P1-B 剩余项**：Console 问题一键修复、生成应用数据面板（版本切换/恢复与只读代码查看已完成）；让迭代更接近 Atoms 的日常使用体验。
-5. **产品化**：账号与跨设备恢复、项目分享权限、更大的多文件应用支持、团队协作；以及真实用户研究，验证“匿名 + 单文件 + 对话迭代”是否覆盖主要使用场景。
+5. **产品化**：账号与跨设备恢复、项目分享权限、更完整的工程导出/依赖白名单、团队协作；以及真实用户研究，验证“匿名 + React 工程 + 对话迭代”是否覆盖主要使用场景。
 
 ## 本地运行
 
@@ -310,10 +312,10 @@ DEEPSEEK_MODEL=deepseek-chat
 | `NEVE_SEMANTIC_REVIEW` | `on` | `off` 可关闭语义复核，规则检查始终执行 |
 | `MAX_PROMPT_CHARS` | `2000` | 单条需求最大字符数 |
 | `MAX_RUNS_PER_DAY` | `20` | 每匿名工作区每日（UTC）运行配额 |
-| `MAX_HTML_CHARS` | `250000` | 生成 HTML 最大字符数 |
+| `MAX_PROJECT_CHARS` | `200000` | 生成 React 工程源代码总字符上限；旧部署仍兼容 `MAX_HTML_CHARS` 作为回退 |
 | `LLM_JSON_TIMEOUT_MS` | `60000` | 规划/语义复核 JSON 调用超时 |
-| `LLM_BUILD_TIMEOUT_MS` | `240000` | HTML 生成流超时 |
-| `LLM_MAX_OUTPUT_TOKENS` | `16000` | 单次生成输出上限；复杂单文件应用需要足够预算 |
+| `LLM_BUILD_TIMEOUT_MS` | `240000` | 生成流超时（规划、语义复核与编译另有独立保障） |
+| `LLM_MAX_OUTPUT_TOKENS` | `16000` | 单次生成输出上限；复杂多文件工程需要足够预算 |
 
 集成测试另用 `TEST_DATABASE_URL` 指向一次性测试库；它不是应用运行时配置，未设置时 `pnpm test:integration` 会明确报错而不是回退到生产库。
 
@@ -387,20 +389,20 @@ TEST_DATABASE_URL='postgres://atoms:atoms@localhost:55432/atoms_test' pnpm test:
 
 CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类型检查、单元/组件测试、API/数据库集成测试和生产构建。测试流程见 `.github/workflows/ci.yml`。
 
-当前 101 个单元/组件测试（18 个文件）和 2 个 API/数据库集成测试（1 个文件），主要覆盖：
+当前 103 个单元/组件测试（19 个文件）和 2 个 API/数据库集成测试（1 个文件），主要覆盖：
 
 - 环境变量解析/mock 回退
-- HTML 提取、规则校验、CSP/runtime 组合
+- CSP/runtime 组合；React 文件块解析、路径/依赖/安全/存储约束与 esbuild 编译
 - DeepSeek provider 的 JSON/流式/超时/取消行为（假 fetch）
 - bili/william/neve prompt 与 Zod schema
 - 编排器事件顺序、规则 QA、语义 QA、一次修复、修复失败、取消
 - 配额、KV 限制、SSE 分块解析、运行时桥消息校验
 - DeepSeek 流式 `finish_reason` 传递、输出截断检测与自动修复提示
 - 客户端运行状态机（`useProjectSession`）：流事件、终端状态、失败重试、版本切换与恢复
-- 版本历史对话框与只读代码查看组件
+- 版本历史对话框与带文件树的只读代码查看组件
 - 工作台加载骨架的 Home / 项目路径切换
 - 项目创建事务与工作区隔离
-- 版本读取/恢复 API、工作区鉴权、发布快照（真实 PostgreSQL）
+- 版本读取/恢复 API（含源文件复制）、工作区鉴权、发布快照（真实 PostgreSQL）
 
 真实 DeepSeek 本地联调（2026-12-18，使用 Neon 数据库）：
 
@@ -419,7 +421,7 @@ CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类
 - 发布 Version 2：<https://atoms-demo-mu.vercel.app/s/IicJoqjQhfXstD4n>。
 - 用全新浏览器上下文打开公开页：应用可运行，不显示聊天/版本信息；作者私有的「线上验收待办 A」不可见。
 - 第一个公开访客新增「访客待办 C」，刷新后仍在；第二个访客既看不到作者的 A，也看不到访客一的 C。
-- P1-B 版本部分：线上在一个有 4 个历史版本的样例项目中切换到 Version 1、查看只读 HTML，再恢复 Version 2 为新快照 Version 5；页面与数据库当前版本一致，查看历史版本时对话输入处于锁定状态。
+- P1-B 版本部分：线上在一个有 4 个历史版本的样例项目中切换到 Version 1、查看只读代码，再恢复 Version 2 为新快照 Version 5；页面与数据库当前版本一致，查看历史版本时对话输入处于锁定状态。
 - 验收期间无 console error / page error。
 
 本次本地浏览器走查（Chrome；功能路径使用 Mock 模式，另执行了上述真实模型 API 生成）记录：
@@ -442,9 +444,10 @@ CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类
 - **真实 DeepSeek 目前完成了两次端到端冒烟（本地 + 线上）**：provider/编排另有假 fetch 与脚本化 provider 测试；复杂提示词的质量、耗时与失败率仍需更多回归。
 - **Vercel 函数时长**：真实模型的本地/线上简单生成分别约 28.4s / 36.6s；更复杂需求（多轮修复、长输出）可能接近或超过平台函数时长上限。Mock 模式没有该问题。
 - **悬挂运行**：平台超时或进程被杀导致流请求消失时，run 可能停留在 running；当前没有后台清理/自动恢复机制。通过 request signal 的取消与客户端中止已经覆盖正常路径。
-- **单文件应用边界**：不支持多文件、框架工程、npm 依赖、真实后端；这是当前产品范围的明确取舍。
+- **React 工程边界**：当前固定 React/TypeScript + Vite 脚手架，只允许 React 依赖、相对模块和 `src/**` 源文件；不支持任意 npm 包、真实后端、在线编辑或多页面路由生成。代码查看只读。
+- **预览体积与运行时依赖**：React 19 生产运行时压缩后约 230KB，随每个版本的编译 HTML 保存在版本记录中；运行流依赖 esbuild 与 React/ReactDOM 客户端文件，构建配置通过 `outputFileTracingIncludes` 把两者纳入路由追踪，Vercel 和 standalone/Docker 都需要保留这些文件。
 - **模型不确定性**：最多一次修复；如果规则/语义 QA 仍不通过，会明确失败并保留旧版本，不保存半成品。
-- **长输出截断**：复杂项目需要写入完整 HTML。系统会读取模型流的 `finish_reason=length`（以及缺少 `</html>` 的候选）并将其视为截断：自动修复时要求 william 重写更紧凑但完整的版本，最终仍失败会明确提示自动修复次数和截断原因，并保留旧版本。默认输出上限为 16000 tokens；可在部署环境用 `LLM_MAX_OUTPUT_TOKENS` 调整（当前配置上限 32000）。
+- **长输出截断**：复杂项目需要写入完整 React 源文件。系统会读取模型流的 `finish_reason=length`（以及未闭合的文件代码围栏）并将其视为截断：自动修复时要求 william 重写更紧凑但完整的版本，最终仍失败会明确提示自动修复次数和截断原因，并保留旧版本。默认输出上限为 16000 tokens；可在部署环境用 `LLM_MAX_OUTPUT_TOKENS` 调整（当前配置上限 32000）。
 - **匿名工作区边界**：cookie 是 bearer 能力，不是账户；清 cookie/换设备无法恢复，不存敏感数据；公开页数据按访客 cookie 隔离。
 - **Chromium DevTools 设备模拟问题**：在 Chrome DevTools 的手机模拟（`isMobile` 且 DPR > 1）下，沙箱 iframe 可能被 Chromium 以错误的 DPR 缩放（已知 Chromium 问题，例如 <https://issues.chromium.org/issues/590532657>）。这不是产品代码的缩放依赖；桌面浏览器、真实手机（建议实机检查）以及 DPR=1 的模拟不受该模拟器问题影响。本次移动布局走查使用 DPR=1 的 390px 窗口确认无横向滚动与功能可用。
 - **Mock 模式不是 AI**：默认 mock 返回固定 Daylist，用于无 key 和确定性测试；README 截图与线上验收来自真实 DeepSeek，模型输出会随提示词和运行而变化。
@@ -455,9 +458,9 @@ CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类
 ```
 src/app/                 Next.js 页面、Route Handlers、proxy、全局样式
 src/components/          Home、工作台、预览、公开页、UI 基础组件
-src/lib/agents/          DeepSeek / mock provider、prompts、schema、orchestrator
+src/lib/agents/          DeepSeek / mock provider、prompts、schema、orchestrator、React 项目解析与 esbuild 编译
 src/lib/server/          项目/运行/版本/发布/KV 的数据库与业务逻辑
-src/lib/                 HTML 校验、预览运行时、SSE、类型、环境变量、校验
+src/lib/                 预览运行时、SSE、类型、环境变量、校验
 drizzle/                 Drizzle 迁移
 openspec/                OpenSpec 主 specs 与已归档 changes
 docs/screenshots/        README 截图（线上真实 DeepSeek 运行）
@@ -475,7 +478,7 @@ Next.js 16.5.3 · React 19.3.1 · TypeScript（strict）· Tailwind CSS 4.3.3 ·
 ## 说明
 
 - 本项目与 Atoms 没有官方关联；所有产品名、商标归其所有者。
-- 生成应用的 HTML 是模型输出，视为不可信内容：隔离、校验与限额是产品设计的一部分，不承诺生成内容达到生产级安全/交易/隐私要求。
+- 生成的 React 源文件及其编译预览是模型输出，视为不可信内容：隔离、校验与限额是产品设计的一部分，不承诺生成内容达到生产级安全/交易/隐私要求。
 
 ## License
 

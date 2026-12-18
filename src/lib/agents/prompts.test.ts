@@ -42,26 +42,36 @@ describe("prompt builders", () => {
       currentVersion: null,
     });
     expect(messages[0].content).toContain("window.atoms.storage");
-    expect(messages[0].content).toContain("do NOT use");
+    expect(messages[0].content).toContain("Do NOT use fetch");
+    expect(messages[0].content).toContain("Vite + React + TypeScript");
+    expect(messages[0].content).toContain("### FILE: src/App.tsx");
     expect(messages[1].content).toContain("Acceptance criteria");
     expect(messages[1].content).toContain("todos");
   });
 
-  it("includes the current HTML on iteration and the previous candidate on repair", () => {
+  it("includes current source on iteration and the previous candidate on repair", () => {
     const iteration = buildBuildMessages({
       userPrompt: "加一个筛选",
       plan,
-      currentVersion: { number: 1, summary: "基础版", html: "<html>v1</html>" },
+      currentVersion: {
+        number: 1,
+        summary: "基础版",
+        files: {
+          "src/App.tsx": "export default function App() { return <main>v1</main>; }",
+          "src/styles.css": "main { padding: 24px; }",
+        },
+      },
     });
-    expect(iteration[1].content).toContain("<html>v1</html>");
-    expect(iteration[1].content).toContain("FULL updated HTML");
+    expect(iteration[1].content).toContain("src/App.tsx");
+    expect(iteration[1].content).toContain("export default function App");
+    expect(iteration[1].content).toContain("FULL updated editable source files");
 
     const repair = buildBuildMessages({
       userPrompt: "加一个筛选",
       plan,
       currentVersion: null,
       repair: {
-        candidateHtml: "<html>candidate</html>",
+        candidateOutput: "### FILE: src/App.tsx\n```tsx\nexport default function App() { return null; }\n```",
         attempt: 1,
         issues: [
           {
@@ -74,22 +84,22 @@ describe("prompt builders", () => {
       },
     });
     expect(repair[1].content).toContain("缺少删除");
-    expect(repair[1].content).toContain("<html>candidate</html>");
-    expect(repair[1].content).toContain("FULL corrected HTML");
+    expect(repair[1].content).toContain("export default function App");
+    expect(repair[1].content).toContain("FULL corrected editable source files");
 
     const truncatedRepair = buildBuildMessages({
       userPrompt: "加一个筛选",
       plan,
       currentVersion: null,
       repair: {
-        candidateHtml: "<html>partial",
+        candidateOutput: "### FILE: src/App.tsx\n```tsx\npartial",
         attempt: 1,
         truncated: true,
         issues: [
           {
             severity: "blocking",
-            title: "缺少 html 结束标签",
-            detail: "输出可能被截断，缺少 </html>。",
+            title: "文件块未闭合",
+            detail: "输出可能被截断，缺少代码围栏结束标记。",
             source: "rules",
           },
         ],
@@ -99,15 +109,29 @@ describe("prompt builders", () => {
     expect(truncatedRepair[1].content).toContain("COMPLETE");
   });
 
+  it("tells william to rebuild from a legacy HTML version when no React source exists", () => {
+    const messages = buildBuildMessages({
+      userPrompt: "加一个筛选",
+      plan,
+      currentVersion: { number: 1, summary: "旧版", files: null },
+    });
+    expect(messages[1].content).toContain("legacy single-file HTML");
+    expect(messages[1].content).toContain("Rebuild the app as a React project");
+  });
+
   it("asks neve to judge against the acceptance criteria and sandbox", () => {
     const messages = buildReviewMessages({
       userPrompt: "做一个待办应用",
       plan,
-      html: "<html><body>demo</body></html>",
+      files: {
+        "src/App.tsx": "export default function App() { return <main>demo</main>; }",
+        "src/styles.css": "main { color: red; }",
+      },
     });
     expect(messages[0].content).toContain("neve");
     expect(messages[0].content).toContain("sandboxed iframe");
+    expect(messages[0].content).toContain("React and React DOM");
     expect(messages[1].content).toContain("可以添加待办");
-    expect(messages[1].content).toContain("<html><body>demo</body></html>");
+    expect(messages[1].content).toContain("export default function App");
   });
 });

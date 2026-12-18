@@ -40,6 +40,14 @@ const qa: QaOutcome = {
 
 const v1Html = "<!DOCTYPE html><html><body>第一版</body></html>";
 const v2Html = "<!DOCTYPE html><html><body>第二版</body></html>";
+const v1Files = {
+  "src/App.tsx": "export default function App() { return <main>第一版</main>; }",
+  "src/styles.css": "main { padding: 16px; }",
+};
+const v2Files = {
+  "src/App.tsx": "export default function App() { return <main>第二版</main>; }",
+  "src/styles.css": "main { padding: 24px; }",
+};
 const createdWorkspaces: string[] = [];
 
 afterEach(async () => {
@@ -79,6 +87,7 @@ async function createVersionedProject(workspaceId: string) {
       projectId: project.id,
       number: 1,
       html: v1Html,
+      files: v1Files,
       summary: planV1.summary,
       plan: planV1,
     })
@@ -89,6 +98,7 @@ async function createVersionedProject(workspaceId: string) {
       projectId: project.id,
       number: 2,
       html: v2Html,
+      files: v2Files,
       summary: planV2.summary,
       plan: planV2,
       parentVersionId: v1?.id ?? null,
@@ -171,6 +181,7 @@ describe("project and version integration", () => {
     expect(read.status).toBe(200);
     const readBody = (await read.json()) as { version: VersionView };
     expect(readBody.version.html).toBe(v1Html);
+    expect(readBody.version.files).toEqual(v1Files);
 
     const restore = await restoreVersionRoute(
       new Request("http://integration.test", { method: "POST" }),
@@ -180,12 +191,14 @@ describe("project and version integration", () => {
     const restoreBody = (await restore.json()) as RestoreVersionResponse;
     expect(restoreBody.version.number).toBe(3);
     expect(restoreBody.version.html).toBe(v1Html);
+    expect(restoreBody.version.files).toEqual(v1Files);
     expect(restoreBody.message.agent).toBeNull();
     expect(restoreBody.message.kind).toBe("version");
 
     const state = await getProjectState(fixture.projectId, workspaceId);
     expect(state?.currentVersion?.number).toBe(3);
     expect(state?.currentVersion?.html).toBe(v1Html);
+    expect(state?.currentVersion?.files).toEqual(v1Files);
     expect(state?.versions.map((version) => version.number)).toEqual([1, 2, 3]);
     expect(state?.project.brief).toEqual(planV1);
     expect(state?.project.summary).toBe(planV1.summary);

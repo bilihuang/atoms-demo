@@ -113,6 +113,7 @@ export async function restoreVersion(input: {
         projectId: project.id,
         number,
         html: source.html,
+        files: source.files,
         summary: source.summary,
         plan: source.plan,
         parentVersionId: project.currentVersionId,

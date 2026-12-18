@@ -12,6 +12,7 @@ import {
 } from "@/lib/db/schema";
 import type {
   CreateProjectResponse,
+  ProjectFiles,
   ProjectListItem,
   ProjectState,
   PublicAppData,
@@ -134,9 +135,11 @@ export async function getProjectState(
         parentVersionId: versions.parentVersionId,
         authorAgent: versions.authorAgent,
         createdAt: versions.createdAt,
-        // History metadata needs no HTML. Only the current version's HTML is
-        // sent to the browser, so avoid transferring every historical snapshot.
+        // History metadata needs no source. Only the current version's HTML
+        // and project files are sent to the browser, so avoid transferring
+        // every historical snapshot.
         html: sql<string | null>`case when ${versions.id} = ${project.currentVersionId} then ${versions.html} else null end`,
+        files: sql<ProjectFiles | null>`case when ${versions.id} = ${project.currentVersionId} then ${versions.files} else null::jsonb end`,
       })
       .from(versions)
       .where(eq(versions.projectId, projectId))
@@ -171,7 +174,11 @@ export async function getProjectState(
   if (project.currentVersionId) {
     const currentRow = versionRows.find((row) => row.id === project.currentVersionId);
     if (currentRow && currentRow.html !== null) {
-      currentVersion = { ...toVersionMeta(currentRow), html: currentRow.html };
+      currentVersion = {
+        ...toVersionMeta(currentRow),
+        html: currentRow.html,
+        files: currentRow.files,
+      };
     }
   }
 

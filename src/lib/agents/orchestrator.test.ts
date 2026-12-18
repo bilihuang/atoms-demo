@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { MessageView, RunEvent } from "@/lib/types";
 import type { JsonTask, LlmMessage, LlmProvider, ModelCallOptions, StreamCallOptions } from "./gateway";
 import { QaFailureError, runAgentPipeline, type PipelineHooks, type PipelineInput } from "./orchestrator";
+import { formatProjectFiles } from "./project-files";
 import type { ProjectPlan } from "./schemas";
 
-const plan = {
+const plan: ProjectPlan = {
   title: "待办",
   summary: "一个待办应用",
   planSteps: [{ title: "实现列表", detail: "添加、完成、删除" }],
@@ -12,15 +13,31 @@ const plan = {
   dataKeys: ["todos"],
 };
 
-const validHtml = `<!DOCTYPE html>
-<html><head><title>Todo</title></head><body>
-<script>
-  window.atoms.storage.get("todos");
-</script>
-</body></html>`;
+const validStyles = "main { padding: 24px; }\n";
+const validApp = `import { useEffect, useState } from "react";
 
-const brokenRulesHtml = `<!DOCTYPE html>
-<html><head><title>Todo</title></head><body><p>missing storage</p></body></html>`;
+export default function App() {
+  const [items, setItems] = useState<string[]>([]);
+  useEffect(() => {
+    void window.atoms.storage.get("todos").then((value) => {
+      if (Array.isArray(value)) setItems(value.map(String));
+    });
+  }, []);
+  return <main>{items.length}<button type="button">添加</button></main>;
+}
+`;
+
+const validOutput = formatProjectFiles({
+  "src/App.tsx": validApp,
+  "src/styles.css": validStyles,
+});
+
+const brokenRulesOutput = formatProjectFiles({
+  "src/App.tsx": "export default function App() { return <main>missing storage</main>; }",
+  "src/styles.css": validStyles,
+});
+
+const truncatedOutput = validOutput.slice(0, Math.floor(validOutput.length * 0.72));
 
 class ScriptedProvider implements LlmProvider {
   readonly mode = "mock" as const;
@@ -60,10 +77,7 @@ class ScriptedProvider implements LlmProvider {
     return response;
   }
 
-  async streamText(
-    messages: LlmMessage[],
-    options: StreamCallOptions,
-  ): Promise<string> {
+  async streamText(messages: LlmMessage[], options: StreamCallOptions): Promise<string> {
     this.streamCalls += 1;
     this.streamMessages.push(messages);
     const code = this.codeResponses.shift();
@@ -100,7 +114,7 @@ function createHarness(overrides: Partial<PipelineInput> & { provider: LlmProvid
     semanticReview: true,
     signal: new AbortController().signal,
     limits: {
-      maxHtmlChars: 250_000,
+      maxProjectChars: 200_000,
       maxOutputTokens: 8000,
       jsonTimeoutMs: 1000,
       buildTimeoutMs: 1000,
@@ -112,10 +126,10 @@ function createHarness(overrides: Partial<PipelineInput> & { provider: LlmProvid
 }
 
 describe("runAgentPipeline", () => {
-  it("runs bili, william and neve, then emits a structured plan and a passing QA result", async () => {
+  it("runs bili, william and neve, compiles the React project, and emits structured events", async () => {
     const provider = new ScriptedProvider({
       plans: [plan],
-      codes: [validHtml],
+      codes: [validOutput],
       reviews: [{ verdict: "pass", issues: [], summary: "通过" }],
     });
     const { input, events, planned } = createHarness({ provider });
@@ -124,7 +138,9 @@ describe("runAgentPipeline", () => {
 
     expect(result.plan.summary).toBe(plan.summary);
     expect(result.planMessage.id).toBe("plan-1");
-    expect(result.html).toBe(validHtml);
+    expect(result.files["src/App.tsx"]).toBe(validApp);
+    expect(result.files["package.json"]).toContain('"react"');
+    expect(result.html).toContain('<div id="root"></div>');
     expect(result.qa.verdict).toBe("pass");
     expect(result.qa.semanticChecked).toBe(true);
     expect(result.qa.attempts).toBe(1);
@@ -146,7 +162,7 @@ describe("runAgentPipeline", () => {
   it("repairs a deterministic contract violation without spending a semantic review on the broken candidate", async () => {
     const provider = new ScriptedProvider({
       plans: [plan],
-      codes: [brokenRulesHtml, validHtml],
+      codes: [brokenRulesOutput, validOutput],
       reviews: [{ verdict: "pass", issues: [] }],
     });
     const { input, events } = createHarness({ provider });
@@ -155,7 +171,7 @@ describe("runAgentPipeline", () => {
 
     expect(result.qa.repaired).toBe(true);
     expect(result.qa.attempts).toBe(2);
-    expect(result.html).toBe(validHtml);
+    expect(result.files["src/App.tsx"]).toContain("window.atoms.storage");
     expect(provider.streamCalls).toBe(2);
     expect(provider.jsonCalls).toEqual(["plan", "review"]);
     const qaEvents = events.filter((event) => event.type === "qa");
@@ -164,13 +180,10 @@ describe("runAgentPipeline", () => {
     expect(qaEvents[1]?.type === "qa" && qaEvents[1].outcome.verdict).toBe("pass");
   });
 
-  it("marks an iteration repair as truncated and tells william to produce a compact, complete file", async () => {
-    const truncatedHtml = `<!DOCTYPE html>
-<html><head><title>Todo</title></head><body>
-<script>window.atoms.storage.get("todos");</script>`;
+  it("tells william to produce a compact complete React project after a truncated output", async () => {
     const provider = new ScriptedProvider({
       plans: [plan],
-      codes: [truncatedHtml, validHtml],
+      codes: [truncatedOutput, validOutput],
       reviews: [{ verdict: "pass", issues: [] }],
       finishReasons: ["length", "stop"],
     });
@@ -180,20 +193,18 @@ describe("runAgentPipeline", () => {
 
     expect(result.qa.repaired).toBe(true);
     expect(result.qa.attempts).toBe(2);
-    expect(result.html).toBe(validHtml);
+    expect(result.files["src/App.tsx"]).toContain("useState");
     expect(provider.streamCalls).toBe(2);
     const repairPrompt = provider.streamMessages[1]?.[1]?.content ?? "";
     expect(repairPrompt).toContain("output-token limit");
     expect(repairPrompt).toContain("COMPLETE");
+    expect(repairPrompt).toContain("previous candidate");
   });
 
   it("records the truncation flag when the repaired output is still incomplete", async () => {
-    const truncatedHtml = `<!DOCTYPE html>
-<html><head><title>Todo</title></head><body>
-<script>window.atoms.storage.get("todos");</script>`;
     const provider = new ScriptedProvider({
       plans: [plan],
-      codes: [truncatedHtml, truncatedHtml],
+      codes: [truncatedOutput, truncatedOutput],
       finishReasons: ["length", "length"],
     });
     const { input } = createHarness({ provider });
@@ -212,7 +223,7 @@ describe("runAgentPipeline", () => {
   it("repairs a semantic finding once and requires a final pass", async () => {
     const provider = new ScriptedProvider({
       plans: [plan],
-      codes: [validHtml, validHtml],
+      codes: [validOutput, validOutput],
       reviews: [
         {
           verdict: "fix",
@@ -237,7 +248,7 @@ describe("runAgentPipeline", () => {
   it("fails the run when the repaired candidate still has blocking findings", async () => {
     const provider = new ScriptedProvider({
       plans: [plan],
-      codes: [validHtml, validHtml],
+      codes: [validOutput, validOutput],
       reviews: [
         { verdict: "fix", issues: [{ severity: "blocking", title: "问题一", detail: "缺功能" }] },
         { verdict: "fix", issues: [{ severity: "blocking", title: "问题二", detail: "仍有问题" }] },
@@ -259,7 +270,7 @@ describe("runAgentPipeline", () => {
   it("retries once when the plan schema is invalid and then fails without building", async () => {
     const provider = new ScriptedProvider({
       plans: [{ summary: "missing everything else" }, { summary: "still bad" }],
-      codes: [validHtml],
+      codes: [validOutput],
     });
     const { input } = createHarness({ provider });
 
@@ -271,7 +282,7 @@ describe("runAgentPipeline", () => {
   it("uses a title fallback for a new project when bili omits it", async () => {
     const provider = new ScriptedProvider({
       plans: [{ ...plan, title: undefined }],
-      codes: [validHtml],
+      codes: [validOutput],
       reviews: [{ verdict: "pass", issues: [] }],
     });
     const { input } = createHarness({ provider });
@@ -281,7 +292,11 @@ describe("runAgentPipeline", () => {
   });
 
   it("can disable semantic QA while still enforcing deterministic rules", async () => {
-    const provider = new ScriptedProvider({ plans: [plan], codes: [validHtml], reviews: [] });
+    const provider = new ScriptedProvider({
+      plans: [plan],
+      codes: [validOutput],
+      reviews: [],
+    });
     const { input } = createHarness({ provider, semanticReview: false });
 
     const result = await runAgentPipeline(input);
@@ -291,7 +306,7 @@ describe("runAgentPipeline", () => {
   });
 
   it("does not call the model when already cancelled", async () => {
-    const provider = new ScriptedProvider({ plans: [plan], codes: [validHtml] });
+    const provider = new ScriptedProvider({ plans: [plan], codes: [validOutput] });
     const controller = new AbortController();
     controller.abort();
     const { input } = createHarness({ provider, signal: controller.signal });

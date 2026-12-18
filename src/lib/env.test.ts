@@ -61,6 +61,16 @@ describe("parseEnv", () => {
     expect(config.limits.maxRunsPerDay).toBe(5);
   });
 
+  it("uses the project source limit with a legacy HTML env fallback", () => {
+    expect(parseEnv({ ...base }).limits.maxProjectChars).toBe(200_000);
+    expect(parseEnv({ ...base, MAX_PROJECT_CHARS: "1234" }).limits.maxProjectChars).toBe(1234);
+    expect(parseEnv({ ...base, MAX_HTML_CHARS: "4321" }).limits.maxProjectChars).toBe(4321);
+    expect(
+      parseEnv({ ...base, MAX_PROJECT_CHARS: "1234", MAX_HTML_CHARS: "4321" }).limits
+        .maxProjectChars,
+    ).toBe(1234);
+  });
+
   it("rejects an invalid base URL", () => {
     expect(() => parseEnv({ ...base, DEEPSEEK_BASE_URL: "not a url" })).toThrow(/DEEPSEEK_BASE_URL/);
   });

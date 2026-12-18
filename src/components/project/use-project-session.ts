@@ -240,7 +240,11 @@ export function useProjectSession(projectId: string, initialState: ProjectState)
               }));
               break;
             case "version":
-              setCurrentVersion({ ...event.version, html: event.html });
+              setCurrentVersion({
+                ...event.version,
+                html: event.html,
+                files: event.files,
+              });
               setVersions((previous) => mergeVersionMeta(previous, event.version));
               setSelectedVersion(null);
               setProject((previous) => ({

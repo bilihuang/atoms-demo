@@ -109,7 +109,7 @@ export async function executeRun(input: ExecuteRunInput): Promise<void> {
       semanticReview: config.llm.semanticReview,
       signal,
       limits: {
-        maxHtmlChars: config.limits.maxHtmlChars,
+        maxProjectChars: config.limits.maxProjectChars,
         maxOutputTokens: config.llm.maxOutputTokens,
         jsonTimeoutMs: config.llm.jsonTimeoutMs,
         buildTimeoutMs: config.llm.buildTimeoutMs,
@@ -128,6 +128,7 @@ export async function executeRun(input: ExecuteRunInput): Promise<void> {
       workspaceId,
       runId,
       html: result.html,
+      files: result.files,
       plan: result.plan,
       qa: result.qa,
     });
@@ -137,6 +138,7 @@ export async function executeRun(input: ExecuteRunInput): Promise<void> {
       type: "version",
       version: completed.version,
       html: result.html,
+      files: result.files,
       messageId: completed.message.id,
     });
     emit({

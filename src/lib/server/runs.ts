@@ -11,7 +11,7 @@ import {
   type Run,
 } from "@/lib/db/schema";
 import { getUtcDayStart, isQuotaExceeded } from "@/lib/rate-limit";
-import type { CreateRunResponse, MessageView, QaOutcome } from "@/lib/types";
+import type { CreateRunResponse, MessageView, ProjectFiles, QaOutcome } from "@/lib/types";
 import type { ProjectPlan } from "@/lib/agents/schemas";
 import { AppError } from "./errors";
 import { toMessageView, toVersionMeta } from "./views";
@@ -53,7 +53,12 @@ export interface RunExecutionContext {
   run: Run;
   project: Project;
   userPrompt: string;
-  currentVersion: { number: number; summary: string; html: string } | null;
+  currentVersion: {
+    number: number;
+    summary: string;
+    html: string;
+    files: ProjectFiles | null;
+  } | null;
 }
 
 export async function createRunForProject(input: {
@@ -185,7 +190,12 @@ export async function getRunContext(input: {
   let currentVersion: RunExecutionContext["currentVersion"] = null;
   if (project.currentVersionId) {
     const [version] = await db
-      .select({ number: versions.number, summary: versions.summary, html: versions.html })
+      .select({
+        number: versions.number,
+        summary: versions.summary,
+        html: versions.html,
+        files: versions.files,
+      })
       .from(versions)
       .where(
         and(eq(versions.id, project.currentVersionId), eq(versions.projectId, project.id)),
@@ -259,6 +269,7 @@ export async function completeRunWithVersion(input: {
   workspaceId: string;
   runId: string;
   html: string;
+  files: ProjectFiles | null;
   plan: ProjectPlan;
   qa: QaOutcome;
 }): Promise<{
@@ -296,6 +307,7 @@ export async function completeRunWithVersion(input: {
         projectId: project.id,
         number,
         html: input.html,
+        files: input.files,
         summary: input.plan.summary,
         plan: input.plan,
         parentVersionId: project.currentVersionId,

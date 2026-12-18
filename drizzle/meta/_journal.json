@@ -15,6 +15,13 @@
       "when": 1797522433805,
       "tag": "0001_kv_value_nullable",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797575121034,
+      "tag": "0002_kind_madame_masque",
+      "breakpoints": true
     }
   ]
 }

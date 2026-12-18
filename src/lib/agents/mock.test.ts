@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { validateHtmlCandidate } from "@/lib/html";
-import { MOCK_APP_HTML } from "./mock-app";
+import { compileProject } from "./project-compiler";
+import { mergeProjectFiles, parseGeneratedFiles, prepareGeneratedFiles } from "./project-files";
+import { MOCK_PROJECT_SOURCE } from "./mock-app";
 import { createMockProvider } from "./mock";
 import { projectPlanSchema, qaReviewSchema } from "./schemas";
 
@@ -27,7 +28,7 @@ describe("mock provider", () => {
     expect(review.verdict).toBe("pass");
   });
 
-  it("streams a self-contained app that satisfies the generation contract", async () => {
+  it("streams a multi-file React project that passes validation and compiles", async () => {
     const provider = createMockProvider();
     const chunks: string[] = [];
     const text = await provider.streamText([], {
@@ -35,9 +36,28 @@ describe("mock provider", () => {
       maxOutputTokens: 8000,
       onDelta: (delta) => chunks.push(delta),
     });
-    expect(text).toBe(MOCK_APP_HTML);
-    expect(chunks.join("")).toBe(MOCK_APP_HTML);
-    expect(validateHtmlCandidate(text, { maxChars: 250_000, dataKeys: ["todos"] })).toEqual([]);
+    expect(text).toBe(MOCK_PROJECT_SOURCE);
+    expect(chunks.join("")).toBe(MOCK_PROJECT_SOURCE);
+
+    const parsed = parseGeneratedFiles(text);
+    expect(parsed.issues).toEqual([]);
+    const prepared = prepareGeneratedFiles(parsed.files, {
+      maxChars: 200_000,
+      dataKeys: ["todos"],
+    });
+    expect(prepared.issues).toEqual([]);
+    expect(prepared.files["src/App.tsx"]).toBeDefined();
+    expect(prepared.files["src/components/TodoRow.tsx"]).toBeDefined();
+
+    const compiled = await compileProject({
+      files: mergeProjectFiles(prepared.files),
+      title: "Daylist",
+    });
+    expect(compiled.ok).toBe(true);
+    if (compiled.ok) {
+      expect(compiled.preview.html).toContain('<div id="root"></div>');
+      expect(compiled.preview.html).toContain("window.atoms.storage");
+    }
   });
 
   it("honours an aborted signal while streaming", async () => {
