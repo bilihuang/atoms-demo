@@ -92,8 +92,8 @@ export function ProjectWorkspace({
           >
             <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
             预览
-            {session.currentVersion ? (
-              <span className="text-[10px] text-muted">v{session.currentVersion.number}</span>
+            {session.previewVersion ? (
+              <span className="text-[10px] text-muted">v{session.previewVersion.number}</span>
             ) : null}
           </button>
         </div>
@@ -109,6 +109,9 @@ export function ProjectWorkspace({
           )}
           messages={session.messages}
           currentVersionId={session.currentVersion?.id ?? null}
+          currentVersionNumber={session.currentVersion?.number ?? null}
+          viewingVersionId={session.previewVersion?.id ?? null}
+          viewingVersionNumber={session.previewVersion?.number ?? null}
           latestRun={session.latestRun}
           activity={session.activity}
           activeRunId={session.activeRunId}
@@ -120,11 +123,17 @@ export function ProjectWorkspace({
           onRetry={session.retryLatest}
           onStop={session.stopRun}
           onRefresh={session.refresh}
+          onViewVersion={session.viewVersion}
+          onRestoreVersion={session.restoreVersion}
         />
         <PreviewPanel
           id="project-preview-panel"
-          currentVersion={session.currentVersion}
+          version={session.previewVersion}
+          versions={session.versions}
+          currentVersionId={session.currentVersion?.id ?? null}
           projectId={session.project.id}
+          onViewVersion={session.viewVersion}
+          onRestoreVersion={session.restoreVersion}
           className={cn(
             "min-h-0",
             mobileView === "preview" ? "flex" : "hidden",

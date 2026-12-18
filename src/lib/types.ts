@@ -121,6 +121,15 @@ export interface CreateRunResponse {
   userMessage: MessageView;
 }
 
+export interface VersionResponse {
+  version: VersionView;
+}
+
+export interface RestoreVersionResponse {
+  version: VersionView;
+  message: MessageView;
+}
+
 export interface ApiErrorBody {
   error: {
     code: string;

@@ -12,8 +12,12 @@ import type {
   ProjectState,
   PublicationView,
   QaOutcome,
+  RestoreVersionResponse,
   RunEvent,
   StepStatus,
+  VersionMeta,
+  VersionResponse,
+  VersionView,
 } from "@/lib/types";
 
 export interface ActivityStep {
@@ -63,6 +67,14 @@ function mergeStep(previous: ActivityStep[], step: ActivityStep): ActivityStep[]
   return next;
 }
 
+function mergeVersionMeta(previous: VersionMeta[], version: VersionMeta): VersionMeta[] {
+  const index = previous.findIndex((item) => item.id === version.id);
+  if (index === -1) return [...previous, version];
+  const next = [...previous];
+  next[index] = version;
+  return next;
+}
+
 function planFromMessage(message: MessageView): ProjectPlan | null {
   if (message.kind !== "plan" || !message.data || !("plan" in message.data)) return null;
   return message.data.plan;
@@ -81,7 +93,10 @@ export function useProjectSession(projectId: string, initialState: ProjectState)
   const router = useRouter();
   const [project, setProject] = useState(initialState.project);
   const [messages, setMessages] = useState(initialState.messages);
+  const [versions, setVersions] = useState(initialState.versions);
   const [currentVersion, setCurrentVersion] = useState(initialState.currentVersion);
+  // A fetched historical snapshot; null means the current version is shown.
+  const [selectedVersion, setSelectedVersion] = useState<VersionView | null>(null);
   const [latestRun, setLatestRun] = useState(initialState.latestRun);
   const [publication, setPublication] = useState(initialState.publication);
   const [activity, setActivity] = useState<ActivityState>(() => createEmptyActivity());
@@ -119,7 +134,9 @@ export function useProjectSession(projectId: string, initialState: ProjectState)
       const state = (await response.json()) as ProjectState;
       setProject(state.project);
       setMessages(state.messages);
+      setVersions(state.versions);
       setCurrentVersion(state.currentVersion);
+      setSelectedVersion(null);
       setLatestRun(state.latestRun);
       setPublication(state.publication);
       setStreamNotice(null);
@@ -224,6 +241,8 @@ export function useProjectSession(projectId: string, initialState: ProjectState)
               break;
             case "version":
               setCurrentVersion({ ...event.version, html: event.html });
+              setVersions((previous) => mergeVersionMeta(previous, event.version));
+              setSelectedVersion(null);
               setProject((previous) => ({
                 ...previous,
                 currentVersionId: event.version.id,
@@ -395,16 +414,76 @@ export function useProjectSession(projectId: string, initialState: ProjectState)
     return { ok: true };
   }, [projectId]);
 
+  const viewVersion = useCallback(
+    async (versionId: string): Promise<PromptOutcome> => {
+      if (currentVersion?.id === versionId) {
+        setSelectedVersion(null);
+        return { ok: true };
+      }
+      if (selectedVersion?.id === versionId) return { ok: true };
+      if (!versions.some((version) => version.id === versionId)) {
+        return { ok: false, error: "版本不存在，请刷新后重试。" };
+      }
+      try {
+        const response = await fetch(`/api/projects/${projectId}/versions/${versionId}`, {
+          cache: "no-store",
+        });
+        if (!response.ok) {
+          const { message, code } = await readApiError(response);
+          return { ok: false, error: message, code };
+        }
+        const data = (await response.json()) as VersionResponse;
+        setSelectedVersion(data.version);
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "网络异常，无法加载历史版本。" };
+      }
+    },
+    [currentVersion?.id, projectId, selectedVersion?.id, versions],
+  );
+
+  const restoreVersion = useCallback(
+    async (versionId: string): Promise<PromptOutcome> => {
+      if (activeRunId || stopping) {
+        return { ok: false, error: "生成仍在进行，请稍候。" };
+      }
+      if (latestRun && (latestRun.status === "queued" || latestRun.status === "running")) {
+        return { ok: false, error: "生成仍在进行，请稍候。" };
+      }
+      if (currentVersion?.id === versionId) {
+        return { ok: false, error: "当前已经是这个版本。" };
+      }
+
+      const result = await postJson<RestoreVersionResponse>(
+        `/api/projects/${projectId}/versions/${versionId}/restore`,
+      );
+      if (!result.ok) {
+        return { ok: false, error: result.error, code: result.code };
+      }
+
+      setSelectedVersion(null);
+      const refreshed = await refresh();
+      if (!refreshed.ok) return refreshed;
+      router.refresh();
+      return { ok: true };
+    },
+    [activeRunId, currentVersion?.id, latestRun, projectId, refresh, router, stopping],
+  );
+
   const isBusy =
     activeRunId !== null ||
     stopping ||
     latestRun?.status === "queued" ||
     latestRun?.status === "running";
 
+  const previewVersion = selectedVersion ?? currentVersion;
+
   return {
     project,
     messages,
+    versions,
     currentVersion,
+    previewVersion,
     latestRun,
     publication,
     activity,
@@ -417,5 +496,7 @@ export function useProjectSession(projectId: string, initialState: ProjectState)
     stopRun,
     refresh,
     publish,
+    viewVersion,
+    restoreVersion,
   };
 }

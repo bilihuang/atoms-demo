@@ -8,6 +8,7 @@ import { AgentAvatar } from "@/components/ui/agent-avatar";
 import { ActivityCard } from "./activity-card";
 import { ChatMessage } from "./chat-message";
 import { Composer } from "./composer";
+import { HistoricalVersionNotice } from "./historical-version-notice";
 import { RunErrorCard } from "./run-error-card";
 import { StreamNotice } from "./stream-notice";
 import type { ActivityState, PromptOutcome } from "./use-project-session";
@@ -17,6 +18,9 @@ interface ChatPanelProps {
   className?: string;
   messages: MessageView[];
   currentVersionId: string | null;
+  currentVersionNumber: number | null;
+  viewingVersionId: string | null;
+  viewingVersionNumber: number | null;
   latestRun: RunSummary | null;
   activity: ActivityState;
   activeRunId: string | null;
@@ -28,6 +32,8 @@ interface ChatPanelProps {
   onRetry: () => Promise<PromptOutcome>;
   onStop: () => Promise<void>;
   onRefresh: () => Promise<PromptOutcome>;
+  onViewVersion: (versionId: string) => Promise<PromptOutcome>;
+  onRestoreVersion: (versionId: string) => Promise<PromptOutcome>;
 }
 
 function EmptyChat() {
@@ -57,6 +63,9 @@ export function ChatPanel({
   className,
   messages,
   currentVersionId,
+  currentVersionNumber,
+  viewingVersionId,
+  viewingVersionNumber,
   latestRun,
   activity,
   activeRunId,
@@ -68,6 +77,8 @@ export function ChatPanel({
   onRetry,
   onStop,
   onRefresh,
+  onViewVersion,
+  onRestoreVersion,
 }: ChatPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToBottomRef = useRef(true);
@@ -103,6 +114,12 @@ export function ChatPanel({
     !activeRunId &&
     latestRun !== null &&
     (latestRun.status === "failed" || latestRun.status === "cancelled");
+  const viewingHistorical =
+    currentVersionId !== null &&
+    viewingVersionId !== null &&
+    currentVersionId !== viewingVersionId &&
+    currentVersionNumber !== null &&
+    viewingVersionNumber !== null;
 
   return (
     <section
@@ -129,6 +146,17 @@ export function ChatPanel({
         <span className="hidden text-[11px] text-muted sm:inline">策划 → 实现 → 验收</span>
       </div>
 
+      {viewingHistorical && currentVersionId && viewingVersionId ? (
+        <HistoricalVersionNotice
+          viewingVersionId={viewingVersionId}
+          viewingVersionNumber={viewingVersionNumber}
+          currentVersionId={currentVersionId}
+          currentVersionNumber={currentVersionNumber}
+          onViewVersion={onViewVersion}
+          onRestoreVersion={onRestoreVersion}
+        />
+      ) : null}
+
       <div
         ref={scrollRef}
         onScroll={handleScroll}
@@ -144,6 +172,7 @@ export function ChatPanel({
             key={message.id}
             message={message}
             currentVersionId={currentVersionId}
+            viewingVersionId={viewingVersionId}
           />
         ))}
 
@@ -156,6 +185,8 @@ export function ChatPanel({
         isBusy={isBusy}
         activeRunId={activeRunId}
         stopping={stopping}
+        locked={viewingHistorical}
+        lockedMessage="正在查看历史版本；返回当前版本或恢复后再继续迭代。"
         maxChars={maxPromptChars}
         onSend={onSend}
         onStop={onStop}

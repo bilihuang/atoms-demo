@@ -7,8 +7,10 @@ import type {
   MessageView,
   ProjectState,
   QaOutcome,
+  RestoreVersionResponse,
   RunEvent,
   VersionMeta,
+  VersionResponse,
 } from "@/lib/types";
 import { useProjectSession } from "./use-project-session";
 
@@ -42,6 +44,14 @@ const version: VersionMeta = {
   parentVersionId: null,
   authorAgent: "william",
   createdAt: now,
+};
+
+const version2: VersionMeta = {
+  ...version,
+  id: "version-2",
+  number: 2,
+  summary: "第二版测试应用",
+  parentVersionId: version.id,
 };
 
 const userMessage: MessageView = {
@@ -122,11 +132,27 @@ function sseResponse(events: RunEvent[]): Response {
   });
 }
 
-function jsonResponse(body: unknown): Response {
+function jsonResponse(body: unknown, status = 201): Response {
   return new Response(JSON.stringify(body), {
-    status: 201,
+    status,
     headers: { "Content-Type": "application/json" },
   });
+}
+
+function createVersionedState(): ProjectState {
+  const base = createInitialState();
+  return {
+    ...base,
+    project: {
+      ...base.project,
+      summary: version2.summary,
+      brief: plan,
+      currentVersionId: version2.id,
+    },
+    versions: [version, version2],
+    currentVersion: { ...version2, html: "<html>v2</html>" },
+    latestRun: null,
+  };
 }
 
 afterEach(() => {
@@ -191,7 +217,7 @@ describe("useProjectSession", () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
       if (url === "/api/runs/failed-run/retry") {
-        return jsonResponse({ runId: "retry-1", userMessage });
+        return jsonResponse({ runId: "retry-1", userMessage }, 201);
       }
       if (url === "/api/runs/retry-1/stream") {
         return sseResponse([
@@ -237,5 +263,133 @@ describe("useProjectSession", () => {
     expect(result.current.currentVersion).toBeNull();
     expect(result.current.activeRunId).toBeNull();
     expect(result.current.isBusy).toBe(false);
+  });
+
+  it("views a historical version and returns to the current version without changing it", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === "/api/projects/project-1/versions/version-1") {
+        const payload: VersionResponse = {
+          version: { ...version, html: "<html>v1</html>" },
+        };
+        return jsonResponse(payload, 200);
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    const initialState = createVersionedState();
+    const { result } = renderHook(() =>
+      useProjectSession(initialState.project.id, initialState),
+    );
+
+    await act(async () => {
+      const outcome = await result.current.viewVersion(version.id);
+      expect(outcome.ok).toBe(true);
+    });
+    expect(result.current.currentVersion?.id).toBe(version2.id);
+    expect(result.current.previewVersion?.id).toBe(version.id);
+    expect(result.current.previewVersion?.html).toBe("<html>v1</html>");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/projects/project-1/versions/version-1",
+      expect.objectContaining({ cache: "no-store" }),
+    );
+
+    await act(async () => {
+      const outcome = await result.current.viewVersion(version2.id);
+      expect(outcome.ok).toBe(true);
+    });
+    expect(result.current.previewVersion?.id).toBe(version2.id);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("restores a historical version as a new current snapshot and refreshes the project", async () => {
+    const version3: VersionMeta = {
+      ...version2,
+      id: "version-3",
+      number: 3,
+      summary: version.summary,
+      parentVersionId: version2.id,
+    };
+    const restoredMessage: MessageView = {
+      ...versionMessage,
+      id: "message-restored",
+      agent: null,
+      content: "已从 Version 1 恢复，并保存为 Version 3。旧版本保持不变。",
+      data: {
+        versionId: version3.id,
+        versionNumber: version3.number,
+        summary: version3.summary,
+        qa,
+        repaired: false,
+      },
+    };
+    const baseState = createVersionedState();
+    const refreshedState: ProjectState = {
+      ...baseState,
+      project: {
+        ...baseState.project,
+        currentVersionId: version3.id,
+        summary: version3.summary,
+      },
+      versions: [version, version2, version3],
+      currentVersion: { ...version3, html: "<html>v1</html>" },
+      messages: [userMessage, restoredMessage],
+    };
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (
+        url === "/api/projects/project-1/versions/version-1/restore" &&
+        init?.method === "POST"
+      ) {
+        const payload: RestoreVersionResponse = {
+          version: { ...version3, html: "<html>v1</html>" },
+          message: restoredMessage,
+        };
+        return jsonResponse(payload, 201);
+      }
+      if (url === "/api/projects/project-1") {
+        return jsonResponse(refreshedState, 200);
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    const initialState = createVersionedState();
+    const { result } = renderHook(() =>
+      useProjectSession(initialState.project.id, initialState),
+    );
+
+    await act(async () => {
+      const outcome = await result.current.restoreVersion(version.id);
+      expect(outcome.ok).toBe(true);
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/projects/project-1/versions/version-1/restore",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(result.current.currentVersion?.id).toBe(version3.id);
+    expect(result.current.previewVersion?.id).toBe(version3.id);
+    expect(result.current.project.currentVersionId).toBe(version3.id);
+    expect(result.current.versions.map((item) => item.id)).toEqual([
+      version.id,
+      version2.id,
+      version3.id,
+    ]);
+    expect(result.current.messages.some((message) => message.id === restoredMessage.id)).toBe(true);
+  });
+
+  it("rejects restoring the version that is already current", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    const initialState = createVersionedState();
+    const { result } = renderHook(() =>
+      useProjectSession(initialState.project.id, initialState),
+    );
+
+    await act(async () => {
+      const outcome = await result.current.restoreVersion(version2.id);
+      expect(outcome.ok).toBe(false);
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

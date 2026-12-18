@@ -1,6 +1,7 @@
 import { Check, CheckCircle2 } from "lucide-react";
 import { TEAM } from "@/lib/agents/team";
 import type { MessageView } from "@/lib/types";
+import { cn } from "@/lib/cn";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
 
 function formatTime(iso: string): string {
@@ -90,9 +91,11 @@ function PlanCard({ message }: { message: MessageView }) {
 function VersionCard({
   message,
   currentVersionId,
+  viewingVersionId,
 }: {
   message: MessageView;
   currentVersionId: string | null;
+  viewingVersionId: string | null;
 }) {
   const data =
     message.kind === "version" && message.data && "versionId" in message.data
@@ -108,6 +111,7 @@ function VersionCard({
         : `neve ${checkLabel}通过`
       : "验收发现问题";
   const current = currentVersionId === data.versionId;
+  const viewing = !current && viewingVersionId === data.versionId;
 
   return (
     <section className="mt-2 rounded-2xl border border-line bg-paper-strong p-4">
@@ -122,7 +126,16 @@ function VersionCard({
         </div>
         {current ? (
           <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-[10px] text-ink-soft">
-            当前预览
+            当前版本
+          </span>
+        ) : viewing ? (
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 text-[10px] font-medium",
+              "bg-honey-soft text-honey-deep",
+            )}
+          >
+            正在查看
           </span>
         ) : null}
       </div>
@@ -152,9 +165,11 @@ function VersionCard({
 function AssistantMessage({
   message,
   currentVersionId,
+  viewingVersionId,
 }: {
   message: MessageView;
   currentVersionId: string | null;
+  viewingVersionId: string | null;
 }) {
   const profile = message.agent ? TEAM[message.agent] : null;
   const hasPlan = message.kind === "plan";
@@ -186,7 +201,11 @@ function AssistantMessage({
               {message.content}
             </p>
             {hasVersion ? (
-              <VersionCard message={message} currentVersionId={currentVersionId} />
+              <VersionCard
+                message={message}
+                currentVersionId={currentVersionId}
+                viewingVersionId={viewingVersionId}
+              />
             ) : null}
           </>
         )}
@@ -198,9 +217,11 @@ function AssistantMessage({
 export function ChatMessage({
   message,
   currentVersionId,
+  viewingVersionId,
 }: {
   message: MessageView;
   currentVersionId: string | null;
+  viewingVersionId: string | null;
 }) {
   if (message.role === "user") {
     return (
@@ -212,5 +233,11 @@ export function ChatMessage({
     );
   }
 
-  return <AssistantMessage message={message} currentVersionId={currentVersionId} />;
+  return (
+    <AssistantMessage
+      message={message}
+      currentVersionId={currentVersionId}
+      viewingVersionId={viewingVersionId}
+    />
+  );
 }
