@@ -12,6 +12,8 @@
 - 线上 Demo：<https://atoms-demo-mu.vercel.app>
 - 线上验收生成的公开样例：<https://atoms-demo-mu.vercel.app/s/IicJoqjQhfXstD4n>
 
+[![CI](https://github.com/bilihuang/atoms-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/bilihuang/atoms-demo/actions/workflows/ci.yml)
+
 ![Home](docs/screenshots/home.png)
 
 ## 它解决什么问题
@@ -202,8 +204,11 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 - [x] 沙箱 iframe、CSP、运行时注入、`window.atoms.storage`、项目 KV 与公开 KV
 - [x] 桌面/移动预览切换、刷新、Console 错误/警告捕获、发布/更新发布、访客隔离
 - [x] P1-B（部分）：版本历史/切换、旧版本恢复为新快照、只读 HTML 代码查看
-- [x] 99 个自动化测试（17 个测试文件），覆盖纯逻辑、截断检测/修复提示、版本历史/代码查看与客户端运行状态机
-- [x] `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 通过
+- [x] 101 个测试（99 个单元/组件测试 + 2 个 API/数据库集成测试；18 个测试文件）
+- [x] GitHub Actions CI：迁移 + lint + typecheck + 单元/组件测试 + 集成测试 + 生产构建
+- [x] `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm test:integration`、`pnpm build` 通过
+- [x] 生产 `Dockerfile` + `.dockerignore`（standalone、非 root、容器健康检查）
+- [x] OpenSpec 收尾：旧 change 归档；新增 `add-version-history-and-code-view` 并归档；主 specs 同步并通过 `openspec validate --all --strict`
 - [x] 用 Chrome 实际走查：键盘新建、API 错误保留输入、失败后重试、停止生成、发布状态、公开页数据
 - [x] 安全自查：仓库无真实密钥/本机路径；密钥只在服务端环境变量；生成 HTML 隔离；错误响应不泄露内部异常
 - [x] 推送到公开仓库 `bilihuang/atoms-demo`（默认分支 `master`）
@@ -215,7 +220,7 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 - [ ] P1-B 其余项：Console 错误一键交给 AI 修复、生成应用数据面板
 - [ ] 可选：Playwright 在 mock 模式下跑完整浏览器冒烟
 - [ ] 登录/跨设备恢复、多人协作、多文件/框架生成、队列与断线续生成
-- [ ] 完整的 Dockerfile / Caddy 自托管编排（代码保留 standalone 启动方式，可后续补容器镜像）
+- [ ] Caddy/反向代理与自动 TLS 编排（生产 Dockerfile 已提供，见下方自托管章节）
 
 ## 后续我会做什么
 
@@ -223,7 +228,7 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 
 1. **线上模型回归与成本/时延监控**：在已上线的 Vercel+Neon 环境用固定提示词做回归（新增/迭代/规则失败/修复成功与失败），记录修复率、时延和失败率。
 2. **运行可靠性**：增加运行恢复/清理策略（平台超时或进程被杀后的悬挂 run）、SSE 断线续接、请求队列；评估 Vercel 函数时长上限，必要时把长任务拆成 plan / build / verify 多段。
-3. **QA 与测试**：把本次手工浏览器走查变成 CI 里的 Playwright 冒烟；为 API/配额/发布补充数据库集成测试；增加生成代码的可访问性检查。
+3. **QA 与测试**：把本次手工浏览器走查变成 CI 里的 Playwright 冒烟；继续补充配额、发布与流式路由的数据库集成测试；增加生成代码的可访问性检查。
 4. **P1-B 剩余项**：Console 问题一键修复、生成应用数据面板（版本切换/恢复与只读代码查看已完成）；让迭代更接近 Atoms 的日常使用体验。
 5. **产品化**：账号与跨设备恢复、项目分享权限、更大的多文件应用支持、团队协作；以及真实用户研究，验证“匿名 + 单文件 + 对话迭代”是否覆盖主要使用场景。
 
@@ -300,6 +305,8 @@ DEEPSEEK_MODEL=deepseek-chat
 | `LLM_BUILD_TIMEOUT_MS` | `240000` | HTML 生成流超时 |
 | `LLM_MAX_OUTPUT_TOKENS` | `16000` | 单次生成输出上限；复杂单文件应用需要足够预算 |
 
+集成测试另用 `TEST_DATABASE_URL` 指向一次性测试库；它不是应用运行时配置，未设置时 `pnpm test:integration` 会明确报错而不是回退到生产库。
+
 ## 线上部署（Vercel + Neon）
 
 当前实例已部署在 <https://atoms-demo-mu.vercel.app/>，Neon 数据库迁移已执行。以下步骤用于复现部署或在新环境重建：
@@ -326,6 +333,31 @@ DEEPSEEK_MODEL=deepseek-chat
 - 公开页依赖访客 cookie 做数据隔离；清 cookie 后会得到一个全新的访客数据空间。
 - 如果评审网络无法访问 Vercel 默认域名（见下一节网络说明），本地 `pnpm dev` + Mock 模式仍可完整演示产品链路。
 
+### Docker 自托管（fallback）
+
+仓库提供生产级 `Dockerfile`，运行与 Vercel 相同的 Next.js standalone 产物。镜像不包含数据库，也不会读取或打包仓库中的 `.env.local`；运行时通过环境变量配置。
+
+```bash
+# 1. 启动本地数据库（示例；已有外部 PostgreSQL/Neon 可跳过）
+docker compose up -d db
+
+# 2. 先对目标数据库执行迁移
+#    镜像本身不包含 drizzle-kit 和源码，迁移应在源码目录执行。
+DATABASE_URL='postgres://atoms:atoms@localhost:55432/atoms' pnpm db:migrate
+
+# 3. 构建应用镜像；运行时变量放在未提交的 .env.production 中
+docker build -t atoms-demo .
+cp .env.example .env.production
+# 编辑 .env.production：至少填写 DATABASE_URL；需要真实模型时填写 DEEPSEEK_API_KEY
+docker run --rm --name atoms-demo -p 3000:3000 --env-file .env.production atoms-demo
+```
+
+打开 <http://localhost:3000>。
+
+- 容器以非 root 用户运行，带有 `/` 健康检查；`PORT` 可通过环境变量覆盖。生产环境请使用自己的数据库凭据，不要使用本地示例的 `atoms`/`atoms`。
+- 容器内的 `localhost` 指容器自身。连接宿主机数据库时请使用 `host.docker.internal`、同一个 Docker 网络中的服务名，或外部数据库地址；Neon 连接串需带 `sslmode=require`。
+- 当前没有随仓库提供 Caddy/反向代理与自动 TLS 编排，请按部署环境配置。
+
 ## 测试与验证
 
 自动化测试（无网络、无真实模型、无数据库依赖）：
@@ -334,7 +366,18 @@ DEEPSEEK_MODEL=deepseek-chat
 pnpm test
 ```
 
-当前 99 个测试 / 17 个测试文件，主要覆盖：
+API/数据库集成测试使用真实 PostgreSQL，要求一个独立的测试数据库，不能指向生产库：
+
+```bash
+# 仅本地准备示例；CI 会自动启动临时 PostgreSQL 服务并执行迁移
+docker exec atoms-demo-db createdb -U atoms atoms_test
+DATABASE_URL='postgres://atoms:atoms@localhost:55432/atoms_test' pnpm db:migrate
+TEST_DATABASE_URL='postgres://atoms:atoms@localhost:55432/atoms_test' pnpm test:integration
+```
+
+CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类型检查、单元/组件测试、API/数据库集成测试和生产构建。测试流程见 `.github/workflows/ci.yml`。
+
+当前 99 个单元/组件测试（17 个文件）和 2 个 API/数据库集成测试（1 个文件），主要覆盖：
 
 - 环境变量解析/mock 回退
 - HTML 提取、规则校验、CSP/runtime 组合
@@ -345,6 +388,8 @@ pnpm test
 - DeepSeek 流式 `finish_reason` 传递、输出截断检测与自动修复提示
 - 客户端运行状态机（`useProjectSession`）：流事件、终端状态、失败重试、版本切换与恢复
 - 版本历史对话框与只读代码查看组件
+- 项目创建事务与工作区隔离
+- 版本读取/恢复 API、工作区鉴权、发布快照（真实 PostgreSQL）
 
 真实 DeepSeek 本地联调（2026-12-18，使用 Neon 数据库）：
 
@@ -403,11 +448,13 @@ src/lib/agents/          DeepSeek / mock provider、prompts、schema、orchestra
 src/lib/server/          项目/运行/版本/发布/KV 的数据库与业务逻辑
 src/lib/                 HTML 校验、预览运行时、SSE、类型、环境变量、校验
 drizzle/                 Drizzle 迁移
-openspec/                OpenSpec 规划（proposal / design / specs / tasks）
+openspec/                OpenSpec 主 specs 与已归档 changes
 docs/screenshots/        README 截图（线上真实 DeepSeek 运行）
+.github/workflows/       CI：PostgreSQL service + lint/typecheck/test/integration/build
+Dockerfile               自托管生产镜像（Next.js standalone）
 ```
 
-更细的规划与约束见 [`openspec/changes/build-atoms-demo/`](openspec/changes/build-atoms-demo/)。
+当前行为与约束见 [`openspec/specs/`](openspec/specs/)；历史变更记录见 [`openspec/changes/archive/`](openspec/changes/archive/)。
 
 ## 技术栈
 
