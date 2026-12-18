@@ -398,6 +398,18 @@ function validateBoardGridGeometry(css: string, path: string): ProjectIssue | nu
   );
 }
 
+function usesAtomsStorage(source: string): boolean {
+  // Models frequently write optional chaining or destructure the API. Treat
+  // those as valid usage; requiring the literal "window.atoms.storage" caused
+  // valid persistence implementations to be rejected as if they had no storage.
+  return (
+    /\bwindow\s*(?:\?\.|\.)?\s*atoms\b[\s\S]*?\bstorage\b/.test(source) ||
+    /\bconst\s*\{[^}]*\bstorage\b[^}]*\}\s*=\s*window\s*(?:\?\.|\.)?\s*atoms\b/.test(
+      source,
+    )
+  );
+}
+
 function scanTextFiles(files: ProjectFiles): string[] {
   return Object.entries(files)
     .filter(([path]) => path.endsWith(".tsx") || path.endsWith(".ts"))
@@ -596,10 +608,7 @@ export function prepareGeneratedFiles(
 
   const scriptText = scanTextFiles(files).join("\n");
   const dataKeys = options.dataKeys ?? [];
-  if (
-    dataKeys.length > 0 &&
-    !/atoms\s*(?:\.\s*storage|\[\s*["']storage["']\s*\])/.test(scriptText)
-  ) {
+  if (dataKeys.length > 0 && !usesAtomsStorage(scriptText)) {
     addIssue(
       issues,
       issue(

@@ -119,6 +119,7 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 - 运行中的 QA 事件会在活动卡片中直接列出阻塞/建议问题、来源（规则/语义）和对应验收点；失败后最后一轮 QA 会持久化到 `runs.qa`，刷新页面后错误卡仍会展示完整问题，而不只是“验证不通过”。
 - william 自动修复严格限制为 1 轮，避免模型反复改坏或成本失控；仍未通过时会保留上一版本，并等待用户查看问题后确认是否重新尝试。
 - 语义复核是可选层；如果 neve 连续返回不可解析的复核结果，系统会降级到确定性规则与编译检查，并在版本卡中明确标注“语义复核未完成”，不再让 reviewer 的格式问题直接毁掉一次已经可交付的生成。
+- 确定性存储检查会接受 `window.atoms?.storage`、解构等价的持久化写法，避免把正确的实现误判为“没有使用持久化存储”。
 
 ### 3. 匿名工作区而非注册
 
@@ -228,7 +229,7 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 - [x] React + TypeScript 多文件工程生成：固定 Vite 脚手架、源文件解析/规则校验、esbuild 编译、版本与公开页兼容
 - [x] QA 可解释性：实时与持久化的 neve 问题详情、运行失败卡、语义复核格式异常降级；棋盘/网格游戏的等高布局与无移动不生成校验
 - [x] P1-B（部分）：版本历史/切换、旧版本恢复为新快照、只读文件树代码查看（兼容旧 HTML 版本）
-- [x] 113 个测试（110 个单元/组件测试 + 3 个 API/数据库集成测试；22 个测试文件）
+- [x] 114 个测试（111 个单元/组件测试 + 3 个 API/数据库集成测试；22 个测试文件）
 - [x] GitHub Actions CI：迁移 + lint + typecheck + 单元/组件测试 + 集成测试 + 生产构建
 - [x] `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm test:integration`、`pnpm build` 通过
 - [x] 生产 `Dockerfile` + `.dockerignore`（standalone、非 root、容器健康检查）
@@ -401,7 +402,7 @@ TEST_DATABASE_URL='postgres://atoms:atoms@localhost:55432/atoms_test' pnpm test:
 
 CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类型检查、单元/组件测试、API/数据库集成测试和生产构建。测试流程见 `.github/workflows/ci.yml`。
 
-当前 110 个单元/组件测试（21 个文件）和 3 个 API/数据库集成测试（1 个文件），主要覆盖：
+当前 111 个单元/组件测试（21 个文件）和 3 个 API/数据库集成测试（1 个文件），主要覆盖：
 
 - 环境变量解析/mock 回退
 - CSP/runtime 组合；React 文件块解析、路径/依赖/安全/存储约束与 esbuild 编译

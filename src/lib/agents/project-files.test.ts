@@ -124,6 +124,20 @@ describe("project file contract", () => {
     expect(codesOf(generated, { ...options, maxChars: 10 })).toContain("project-too-large");
   });
 
+  it("accepts optional-chaining and destructured window.atoms.storage access", () => {
+    const optional = {
+      ...generated,
+      "src/App.tsx": appSource.replace("window.atoms.storage", "window.atoms?.storage"),
+    };
+    expect(codesOf(optional)).not.toContain("missing-storage");
+
+    const destructured = {
+      ...generated,
+      "src/App.tsx": `import { useEffect } from "react";\nconst { storage } = window.atoms;\nexport default function App() {\n  useEffect(() => { void storage.get("todos"); }, []);\n  return <main />;\n}\n`,
+    };
+    expect(codesOf(destructured)).not.toContain("missing-storage");
+  });
+
   it("flags square 4-column boards whose cells rely on implicit grid rows", () => {
     const badCss = ".board { display: grid; grid-template-columns: repeat(4, 1fr); aspect-ratio: 1 / 1; } .cell { padding: 8px; }";
     expect(codesOf({ ...generated, "src/styles.css": badCss })).toContain("board-row-geometry");

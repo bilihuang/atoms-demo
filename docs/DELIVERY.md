@@ -51,7 +51,7 @@
 - GitHub Actions CI：PostgreSQL 16 service + 迁移 + lint + typecheck + 单元/组件测试 + API/数据库集成测试 + 生产构建。
 - 生产 Dockerfile（Next.js standalone、非 root、健康检查）、自托管说明。
 - OpenSpec：现有 specs 已同步；`build-atoms-demo`、`add-version-history-and-code-view` 和 `add-react-project-generation` 均已完成并归档；`openspec validate --all --strict` 通过。
-- 自动化验证：110 个单元/组件测试（21 个测试文件）+ 3 个 API/数据库集成测试；lint、typecheck、test、integration、build 全部通过。
+- 自动化验证：111 个单元/组件测试（21 个测试文件）+ 3 个 API/数据库集成测试；lint、typecheck、test、integration、build 全部通过。
 
 ### 明确没做或暂缓
 
