@@ -99,7 +99,9 @@ export function ActivityCard({ activity }: { activity: ActivityState }) {
             }
           >
             {activity.qa.outcome.verdict === "pass"
-              ? "neve 验收通过。"
+              ? activity.qa.outcome.semanticChecked
+                ? "neve 语义复核通过。"
+                : "neve 规则与编译检查通过。"
               : blockingCount > 0
                 ? `neve 发现 ${blockingCount} 个阻塞问题，交给 william 修复。`
                 : "neve 提出了修改意见，交给 william 处理。"}

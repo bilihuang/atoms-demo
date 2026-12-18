@@ -315,6 +315,9 @@ export async function completeRunWithVersion(input: {
       .returning();
 
     const now = new Date();
+    const checkPhrase = input.qa.semanticChecked
+      ? "neve 语义复核"
+      : "neve 规则与编译检查";
     const [message] = await tx
       .insert(messages)
       .values({
@@ -322,7 +325,7 @@ export async function completeRunWithVersion(input: {
         role: "assistant",
         agent: "william",
         kind: "version",
-        content: `已完成 v${number}，并通过 neve 验收。可在右侧直接预览，或继续对话修改。`,
+        content: `已完成 v${number}，并通过${checkPhrase}。可在右侧直接预览，或继续对话修改。`,
         data: {
           versionId: version.id,
           versionNumber: number,

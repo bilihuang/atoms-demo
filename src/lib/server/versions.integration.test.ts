@@ -3,11 +3,12 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 import type { ProjectPlan } from "@/lib/agents/schemas";
 import { closeDatabase, getDb } from "@/lib/db";
-import { messages, projects, runs, versions, workspaces } from "@/lib/db/schema";
+import { messages, projects, versions, workspaces } from "@/lib/db/schema";
 import { parseEnv } from "@/lib/env";
 import type { QaOutcome, RestoreVersionResponse, VersionView } from "@/lib/types";
 import { createProjectWithInitialRun, getProjectState, getPublicAppData, listProjects } from "@/lib/server/projects";
 import { publishProject } from "@/lib/server/publications";
+import { finishRun } from "@/lib/server/runs";
 import { requireWorkspaceId } from "@/lib/server/workspace";
 import { GET as getVersionRoute } from "@/app/api/projects/[id]/versions/[versionId]/route";
 import { POST as restoreVersionRoute } from "@/app/api/projects/[id]/versions/[versionId]/restore/route";
@@ -184,15 +185,13 @@ describe("project and version integration", () => {
       semanticChecked: true,
     };
 
-    await getDb()
-      .update(runs)
-      .set({
-        status: "failed",
-        error: "未通过 neve 验收：棋盘方块高度可能不一致。",
-        qa: failureQa,
-        finishedAt: new Date(),
-      })
-      .where(eq(runs.projectId, created.projectId));
+    await finishRun({
+      workspaceId,
+      runId: created.runId,
+      status: "failed",
+      error: "未通过 neve 验收：棋盘方块高度可能不一致。",
+      qa: failureQa,
+    });
 
     const state = await getProjectState(created.projectId, workspaceId);
     expect(state?.latestRun?.status).toBe("failed");

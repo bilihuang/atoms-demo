@@ -104,7 +104,7 @@ function VersionCard({
       : null;
   if (!data) return null;
 
-  const checkLabel = data.qa.semanticChecked ? "语义复核" : "规则检查";
+  const checkLabel = data.qa.semanticChecked ? "语义复核" : "规则与编译检查";
   const qaLabel =
     data.qa.verdict === "pass"
       ? data.qa.repaired
