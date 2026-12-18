@@ -124,6 +124,21 @@ describe("project file contract", () => {
     expect(codesOf(generated, { ...options, maxChars: 10 })).toContain("project-too-large");
   });
 
+  it("flags square 4-column boards whose cells rely on implicit grid rows", () => {
+    const badCss = ".board { display: grid; grid-template-columns: repeat(4, 1fr); aspect-ratio: 1 / 1; } .cell { padding: 8px; }";
+    expect(codesOf({ ...generated, "src/styles.css": badCss })).toContain("board-row-geometry");
+
+    const fixedRows = ".board { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); aspect-ratio: 1 / 1; } .cell { padding: 8px; }";
+    expect(codesOf({ ...generated, "src/styles.css": fixedRows })).not.toContain(
+      "board-row-geometry",
+    );
+
+    const squareCells = ".board { display: grid; grid-template-columns: repeat(4, 1fr); aspect-ratio: 1 / 1; } .cell { aspect-ratio: 1 / 1; padding: 8px; }";
+    expect(codesOf({ ...generated, "src/styles.css": squareCells })).not.toContain(
+      "board-row-geometry",
+    );
+  });
+
   it("enforces offline, sandbox, and storage constraints", () => {
     const withStorage = { ...generated };
     expect(codesOf(withStorage)).not.toContain("missing-storage");

@@ -366,6 +366,38 @@ function addIssue(issues: ProjectIssue[], next: ProjectIssue): void {
   if (!issues.some((existing) => existing.code === next.code)) issues.push(next);
 }
 
+/**
+ * A 4-column square board with implicit auto rows can produce cells of
+ * different heights when their numeric content differs. Require explicit
+ * equal row tracks or square cells; this catches a common 2048 layout bug.
+ */
+function validateBoardGridGeometry(css: string, path: string): ProjectIssue | null {
+  if (!/\.cell(?![A-Za-z0-9_-])/i.test(css)) return null;
+  const boardRules = [
+    ...css.matchAll(/\.board(?![A-Za-z0-9_-])[^{}]*\{([^{}]*)\}/gi),
+  ].map((match) => match[1] ?? "");
+  const squareBoard = boardRules.some(
+    (body) =>
+      /display\s*:\s*grid/i.test(body) &&
+      /grid-template-columns\s*:\s*repeat\(\s*4\s*,/i.test(body) &&
+      /aspect-ratio\s*:\s*1\s*\/\s*1/i.test(body),
+  );
+  if (!squareBoard) return null;
+
+  const hasExplicitRows = boardRules.some(
+    (body) => /grid-template-rows\s*:/i.test(body) || /grid-auto-rows\s*:/i.test(body),
+  );
+  const hasSquareCells = /\.cell(?![A-Za-z0-9_-])[^{}]*\{[^{}]*\baspect-ratio\s*:/i.test(css);
+  if (hasExplicitRows || hasSquareCells) return null;
+
+  return issue(
+    "board-row-geometry",
+    "blocking",
+    "棋盘方块高度可能不一致",
+    `${path} 中的 .board 是四列方形网格，但未指定等高行轨道，.cell 也没有 aspect-ratio。数字内容不同会让方块高度不一致；请设置 grid-template-rows: repeat(4, 1fr)，或给格子加 aspect-ratio: 1 / 1。`,
+  );
+}
+
 function scanTextFiles(files: ProjectFiles): string[] {
   return Object.entries(files)
     .filter(([path]) => path.endsWith(".tsx") || path.endsWith(".ts"))
@@ -554,6 +586,12 @@ export function prepareGeneratedFiles(
         ),
       );
     }
+  }
+
+  for (const [path, content] of Object.entries(files)) {
+    if (!path.endsWith(".css")) continue;
+    const geometryIssue = validateBoardGridGeometry(content, path);
+    if (geometryIssue) addIssue(issues, geometryIssue);
   }
 
   const scriptText = scanTextFiles(files).join("\n");

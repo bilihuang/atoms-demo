@@ -119,6 +119,35 @@ describe("prompt builders", () => {
     expect(messages[1].content).toContain("Rebuild the app as a React project");
   });
 
+  it("requires explicit game invariants in planning, building, and review", () => {
+    const planMessages = buildPlanMessages({
+      userPrompt: "做一个 2048 游戏",
+      brief: null,
+      currentVersion: null,
+    });
+    expect(planMessages[0].content).toContain("spawns no new tile");
+
+    const buildMessages = buildBuildMessages({
+      userPrompt: "做一个 2048 游戏",
+      plan,
+      currentVersion: null,
+    });
+    expect(buildMessages[0].content).toContain("Never treat two empty cells as a change");
+    expect(buildMessages[0].content).toContain("grid-template-rows");
+    expect(buildMessages[0].content).toContain("aspect-ratio: 1 / 1");
+
+    const reviewMessages = buildReviewMessages({
+      userPrompt: "做一个 2048 游戏",
+      plan,
+      files: {
+        "src/App.tsx": "export default function App() { return null; }",
+        "src/styles.css": "main { display: grid; }",
+      },
+    });
+    expect(reviewMessages[0].content).toContain("Empty-to-empty cells");
+    expect(reviewMessages[0].content).toContain("grid-template-rows");
+  });
+
   it("asks neve to judge against the acceptance criteria and sandbox", () => {
     const messages = buildReviewMessages({
       userPrompt: "做一个待办应用",

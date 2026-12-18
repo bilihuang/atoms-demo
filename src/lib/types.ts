@@ -70,6 +70,8 @@ export interface RunSummary {
   id: string;
   status: RunStatus;
   error: string | null;
+  /** Final QA outcome, persisted so failure details remain available after reload. */
+  qa: QaOutcome | null;
   userMessageId: string;
   createdAt: string;
   finishedAt: string | null;
@@ -170,7 +172,14 @@ export type RunEvent =
       versionNumber: number;
       messageId: string;
     }
-  | { type: "run.failed"; runId: string; status: "failed" | "cancelled"; message: string; code?: string };
+  | {
+      type: "run.failed";
+      runId: string;
+      status: "failed" | "cancelled";
+      message: string;
+      code?: string;
+      qa?: QaOutcome | null;
+    };
 
 export function isTerminalRunStatus(status: RunStatus): boolean {
   return status === "succeeded" || status === "failed" || status === "cancelled";

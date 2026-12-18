@@ -76,6 +76,23 @@ describe("qaReviewSchema", () => {
     expect(hasBlockingIssues(parsed)).toBe(false);
   });
 
+  it("accepts verbose reviews, nullable fields, and more than ten issues", () => {
+    const issues = Array.from({ length: 12 }, (_, index) => ({
+      severity: "nit",
+      title: "细节建议 " + index,
+      detail: "这是很长的说明。".repeat(120),
+      requirement: null,
+    }));
+    const parsed = qaReviewSchema.parse({
+      verdict: "pass",
+      issues,
+      summary: null,
+    });
+    expect(parsed.issues).toHaveLength(12);
+    expect(parsed.issues[0]?.requirement).toBeUndefined();
+    expect(parsed.summary).toBeUndefined();
+  });
+
   it("requires issues to have a title and detail", () => {
     expect(() =>
       qaReviewSchema.parse({ verdict: "fix", issues: [{ title: "缺少字段" }] }),

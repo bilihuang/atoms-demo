@@ -150,12 +150,14 @@ export async function executeRun(input: ExecuteRunInput): Promise<void> {
     });
   } catch (error) {
     const failure = classifyFailure(error, signal, hasPreviousVersion);
+    const qa = error instanceof QaFailureError ? error.qa : null;
     try {
       await finishRun({
         workspaceId,
         runId,
         status: failure.status,
         error: failure.status === "failed" ? failure.message : null,
+        qa,
       });
     } catch (secondary) {
       console.error("[atoms-demo] failed to persist run terminal state", {
@@ -178,6 +180,7 @@ export async function executeRun(input: ExecuteRunInput): Promise<void> {
       status: failure.status,
       message: failure.message,
       code: failure.code,
+      qa,
     });
   }
 }

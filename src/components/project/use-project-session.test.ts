@@ -24,7 +24,7 @@ const now = "2026-01-01T00:00:00.000Z";
 const plan: ProjectPlan = {
   title: "测试待办",
   summary: "做一个可以记住待办的测试应用。",
-  planSteps: [{ title: "搭界面", detail: "生成单文件界面" }],
+  planSteps: [{ title: "搭界面", detail: "生成 React 界面" }],
   acceptance: ["可以添加待办"],
   dataKeys: ["todos"],
 };
@@ -108,6 +108,7 @@ function createInitialState(): ProjectState {
       id: "run-1",
       status: "queued",
       error: null,
+      qa: null,
       userMessageId: userMessage.id,
       createdAt: now,
       finishedAt: null,
@@ -227,6 +228,20 @@ describe("useProjectSession", () => {
   });
 
   it("retries a failed run without duplicating the user message and records terminal failure", async () => {
+    const failureQa: QaOutcome = {
+      verdict: "fix",
+      issues: [
+        {
+          severity: "blocking",
+          title: "棋盘方块高度可能不一致",
+          detail: "缺少等高行轨道。",
+          source: "rules",
+        },
+      ],
+      attempts: 2,
+      repaired: true,
+      semanticChecked: true,
+    };
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
       if (url === "/api/runs/failed-run/retry") {
@@ -236,7 +251,13 @@ describe("useProjectSession", () => {
         return sseResponse([
           { type: "run.started", runId: "retry-1" },
           { type: "step", stepId: "william-1", agent: "william", label: "实现应用", status: "running", attempt: 1 },
-          { type: "run.failed", runId: "retry-1", status: "failed", message: "模型暂时不可用" },
+          {
+            type: "run.failed",
+            runId: "retry-1",
+            status: "failed",
+            message: "模型暂时不可用",
+            qa: failureQa,
+          },
         ]);
       }
       throw new Error(`Unexpected fetch: ${url}`);
@@ -271,6 +292,7 @@ describe("useProjectSession", () => {
     );
     expect(result.current.latestRun?.id).toBe("retry-1");
     expect(result.current.latestRun?.error).toBe("模型暂时不可用");
+    expect(result.current.latestRun?.qa).toEqual(failureQa);
     expect(result.current.messages).toHaveLength(1);
     expect(result.current.messages[0]).toEqual(userMessage);
     expect(result.current.currentVersion).toBeNull();

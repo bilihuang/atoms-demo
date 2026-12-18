@@ -56,16 +56,28 @@ function normalizeVerdict(value: unknown): "pass" | "fix" {
 
 const qaIssueSchema = z.object({
   severity: z.preprocess(normalizeSeverity, z.enum(["blocking", "nit"])),
-  title: z.string().trim().min(1).max(160),
-  detail: z.string().trim().min(1).max(700),
-  requirement: z.string().trim().max(500).optional(),
+  // The reviewer is allowed to be detailed, especially when describing a
+  // visual or game-logic bug. Rejecting a verbose but valid review forced
+  // users to retry generation for a model-formatting technicality.
+  title: z.string().trim().min(1).max(300),
+  detail: z.string().trim().min(1).max(4_000),
+  requirement: z.preprocess(
+    (value) => (value === null ? undefined : value),
+    z.string().trim().max(1_000).optional(),
+  ),
 });
 
 /** neve 的语义复核输出。修复与否最终由 blocking issue 决定。 */
 export const qaReviewSchema = z.object({
   verdict: z.preprocess(normalizeVerdict, z.enum(["pass", "fix"])),
-  issues: z.array(qaIssueSchema).max(10).optional().default([]),
-  summary: z.string().trim().max(600).optional(),
+  issues: z.preprocess(
+    (value) => (value === null ? undefined : value),
+    z.array(qaIssueSchema).max(20).optional().default([]),
+  ),
+  summary: z.preprocess(
+    (value) => (value === null ? undefined : value),
+    z.string().trim().max(1_000).optional(),
+  ),
 });
 
 export type QaReview = z.infer<typeof qaReviewSchema>;

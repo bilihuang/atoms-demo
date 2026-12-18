@@ -114,6 +114,12 @@ Mock 生成较快；真实模型下步骤会明显更慢。生成过程中可以
 
 DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核用 JSON 输出，实现阶段用流式输出。模型/key 只在服务端环境变量中读取。
 
+验收失败与重试的可解释性：
+
+- 运行中的 QA 事件会在活动卡片中直接列出阻塞/建议问题、来源（规则/语义）和对应验收点；失败后最后一轮 QA 会持久化到 `runs.qa`，刷新页面后错误卡仍会展示完整问题，而不只是“验证不通过”。
+- william 自动修复严格限制为 1 轮，避免模型反复改坏或成本失控；仍未通过时会保留上一版本，并等待用户查看问题后确认是否重新尝试。
+- 语义复核是可选层；如果 neve 连续返回不可解析的复核结果，系统会降级到确定性规则与编译检查，并在版本卡中明确标注“语义复核未完成”，不再让 reviewer 的格式问题直接毁掉一次已经可交付的生成。
+
 ### 3. 匿名工作区而非注册
 
 - `atoms_ws` cookie：HttpOnly、SameSite=Lax、生产 HTTPS 下 Secure，保存一个随机 UUID。
@@ -130,7 +136,8 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 - 不使用 `fetch`、XHR、WebSocket、`localStorage`、cookie、`eval`、`alert/confirm/prompt` 等；
 - 持久化统一使用注入的 `window.atoms.storage`；
 - 必须响应式、可键盘操作、带种子数据和空/错误状态；
-- 服务端用 esbuild 把 `src/main.tsx` 编译成内联 JS/CSS 的自包含预览 HTML，再经过规则检查、编译检查和可选的语义复核；全部通过后才保存为不可变版本。
+- 对棋类/网格游戏（例如 2048）额外要求：棋盘未变化时不生成新方块、不加分、不改变状态；棋盘使用明确的等高行轨道或方形格子（如 `grid-template-rows: repeat(4, 1fr)` / `aspect-ratio: 1 / 1`），数字字号相对格子尺寸，不随视口或数值改变方块几何。
+- 服务端用 esbuild 把 `src/main.tsx` 编译成内联 JS/CSS 的自包含预览 HTML，再经过规则检查、编译检查和可选的语义复核；全部通过后才保存为不可变版本。确定性规则还会检查四列方形棋盘是否缺少等高行轨道或方形格子，缺失时作为阻塞问题触发修复。
 
 版本同时保存完整的 React 源文件（`files` JSONB）和编译后的预览 HTML。CSP 和运行时脚本仍在**渲染时**注入，因此运行时可以独立升级；旧版本只有单文件 HTML 时仍保留兼容，代码查看回退为单个 `index.html`。
 
@@ -185,7 +192,7 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 | `workspaces` | 匿名工作区 | `id` |
 | `projects` | 项目 | `workspaceId`、标题/摘要、`brief` JSON、`currentVersionId` |
 | `messages` | 对话与交付物 | role、agent、kind（text/plan/version）、content、data JSON |
-| `runs` | 一次生成任务 | status（queued/running/succeeded/failed/cancelled）、plan、error、起止时间；项目级活跃运行唯一索引 |
+| `runs` | 一次生成任务 | status（queued/running/succeeded/failed/cancelled）、plan、error、qa（最后一轮 QA 详情，JSONB）、起止时间；项目级活跃运行唯一索引 |
 | `versions` | 不可变版本快照 | `(projectId, number)` 唯一、html（编译预览）、files（React 源文件 JSONB，旧版本为 null）、summary、plan、parentVersionId |
 | `app_kv` | 生成应用数据 | `(namespace, key)` 主键、jsonb value、updatedAt |
 | `publications` | 公开链接 | projectId 唯一、slug 唯一、versionId |
@@ -219,8 +226,9 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 - [x] 桌面/移动预览切换、刷新、Console 错误/警告捕获、发布/更新发布、访客隔离
 - [x] 工作台导航：持久侧边栏、路由级加载骨架、项目预取和项目状态查询裁剪
 - [x] React + TypeScript 多文件工程生成：固定 Vite 脚手架、源文件解析/规则校验、esbuild 编译、版本与公开页兼容
+- [x] QA 可解释性：实时与持久化的 neve 问题详情、运行失败卡、语义复核格式异常降级；棋盘/网格游戏的等高布局与无移动不生成校验
 - [x] P1-B（部分）：版本历史/切换、旧版本恢复为新快照、只读文件树代码查看（兼容旧 HTML 版本）
-- [x] 105 个测试（103 个单元/组件测试 + 2 个 API/数据库集成测试；20 个测试文件）
+- [x] 113 个测试（110 个单元/组件测试 + 3 个 API/数据库集成测试；22 个测试文件）
 - [x] GitHub Actions CI：迁移 + lint + typecheck + 单元/组件测试 + 集成测试 + 生产构建
 - [x] `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm test:integration`、`pnpm build` 通过
 - [x] 生产 `Dockerfile` + `.dockerignore`（standalone、非 root、容器健康检查）
@@ -393,7 +401,7 @@ TEST_DATABASE_URL='postgres://atoms:atoms@localhost:55432/atoms_test' pnpm test:
 
 CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类型检查、单元/组件测试、API/数据库集成测试和生产构建。测试流程见 `.github/workflows/ci.yml`。
 
-当前 103 个单元/组件测试（19 个文件）和 2 个 API/数据库集成测试（1 个文件），主要覆盖：
+当前 110 个单元/组件测试（21 个文件）和 3 个 API/数据库集成测试（1 个文件），主要覆盖：
 
 - 环境变量解析/mock 回退
 - CSP/runtime 组合；React 文件块解析、路径/依赖/安全/存储约束与 esbuild 编译
@@ -404,6 +412,8 @@ CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类
 - DeepSeek 流式 `finish_reason` 传递、输出截断检测与自动修复提示
 - 客户端运行状态机（`useProjectSession`）：流事件、终端状态、失败重试、版本切换与恢复
 - 版本历史对话框与带文件树的只读代码查看组件
+- QA 问题详情的活动卡/失败卡/版本卡展示、语义复核格式异常降级、运行 QA 的数据库持久化
+- 四列方形棋盘的等高轨道/方形格子确定性校验
 - 工作台加载骨架的 Home / 项目路径切换
 - 项目创建事务与工作区隔离
 - 版本读取/恢复 API（含源文件复制）、工作区鉴权、发布快照（真实 PostgreSQL）
@@ -414,6 +424,8 @@ CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类
 - 结果：生成 Version 1，共 11 个项目文件（固定脚手架 + `src/App.tsx` / `src/styles.css` + 其他源文件）；bili 规划、william 生成、neve 语义复核通过，React 预览可运行。
 - 继续输入：「把页面标题改成「我的每日计划」，保留现有功能。」生成 Version 2：标题已更新，原有功能保留；切换回 Version 1 后，代码查看仍能加载 11 个文件的文件树。
 - 说明：这是一次真实模型冒烟，不代表所有提示词的质量与耗时；复杂需求仍需回归。上一轮单文件版本也已完成本地与线上联调（曾出现语义复核发现 2 个问题、触发修复后通过的情况）。
+
+真实 2048 回归（2026-12-18，修复 QA 规则后）：约 15 秒生成 Version 1，12 个项目文件；源文件采用显式四行等高棋盘、`aspect-ratio` 格子和比较整张棋盘的 `moved` 保护，无效移动不生成新方块；本地真实模型预览可运行。
 
 线上 React 工程验收记录（2026-12-18，Vercel + Neon + 真实 DeepSeek）：
 

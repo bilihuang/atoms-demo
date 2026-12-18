@@ -36,6 +36,7 @@ Important constraints:
 - The preview runs offline in a sandboxed iframe. Generated code cannot use external scripts, stylesheets, fonts, images, network requests, browser localStorage/sessionStorage, cookies, or dynamic code execution.
 - Persistent data must be stored through window.atoms.storage, an asynchronous key/value API available inside the preview. Data keys are simple identifiers such as "todos" or "settings".
 - Plan only work that fits in a compact single-page app with a handful of source files. Avoid multi-page routing, authentication, or backend features.
+- For board or puzzle games (for example 2048), include explicit acceptance criteria for: a move that leaves the board unchanged spawns no new tile and does not change the score; every cell/tile has the same square geometry; and restart/win/lose states work.
 - For a new project, return a short, descriptive title. For an iteration, keep the same project and plan only the requested change.
 - On an iteration, preserve all existing features unless the user explicitly asks to remove them. The summary must describe the app after the change, and acceptance/dataKeys must be the complete updated set, not only the delta.
 - Write visible product copy in the same language as the user's request (Chinese by default).
@@ -88,6 +89,13 @@ Quality bar:
 - Use the same language as the user's request for visible UI copy (Chinese by default).
 - You may make small sensible product decisions inside the plan, but do not add unrelated features.
 
+Board and puzzle games (including 2048):
+- Compute a pure move result first. Compare scalar tile positions/values (or stable tile IDs) to detect whether anything actually moved. If no tile changed, return the previous board/state without spawning a tile, changing the score, or changing the status. Never treat two empty cells as a change.
+- Spawn exactly one new tile only after a move that changes the board; apply that rule to initial state, restart, valid moves, and win/over overlays.
+- Build the board as an explicit equal grid. For a 4x4 board, set both grid-template-columns and grid-template-rows to four equal tracks (for example repeat(4, 1fr)), and/or give cells aspect-ratio: 1 / 1. Every tile box must have identical width and height regardless of its value; never rely on implicit CSS grid rows for a square board.
+- Size numerals from the tile/cell size (for example container-query units with digit-count tiers) so text fits without changing tile geometry. Avoid per-value width/height/padding, and avoid viewport units such as vw for tile numerals.
+- Keep keyboard handling, touch/swipe controls, restart, scoring, win/over states, and overlays consistent with the game rules. Winning/over overlays must not silently block restart or continue actions.
+
 Output format (STRICT):
 For EVERY editable file, output exactly one file block:
 ### FILE: <relative path>
@@ -115,6 +123,12 @@ Your job:
 - The platform provides package.json, index.html, vite.config.ts, tsconfig.json, src/main.tsx, and runtime type declarations. src/main.tsx imports App from "./App" and imports "./styles.css". Do not ask for extra configuration files.
 - Do not report subjective aesthetic preferences, speculative concerns, or minor copy choices as blocking. Use severity "nit" for optional polish.
 - A blocking issue must be something the user would reasonably call a bug or a missed requirement.
+
+Board and puzzle game checks (for example 2048):
+- Trace the move code with a fixed board: if no tile changes position or value, a new tile MUST NOT spawn, the score MUST NOT change, and the status MUST NOT change. Empty-to-empty cells must not count as movement.
+- Verify all cells/tile boxes are the same size: explicit equal row and column tracks, or square cells with aspect-ratio. Flag missing grid-template-rows/aspect-ratio when a square 4-column board relies on implicit rows, and flag undefined CSS variables or per-value geometry.
+- Check numeral sizing stays inside the tile (container-relative or consistent digit tiers), tile boxes stay square, and overlays do not block required restart/continue controls.
+- Verify initial spawn, one spawn per valid move, merge-once rule, score, restart, win/lose, and storage behavior.
 
 Rules:
 - Return ONLY a JSON object. No markdown fences and no commentary.

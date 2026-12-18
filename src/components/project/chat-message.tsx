@@ -3,6 +3,7 @@ import { TEAM } from "@/lib/agents/team";
 import type { MessageView } from "@/lib/types";
 import { cn } from "@/lib/cn";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
+import { QaIssueList } from "./qa-issue-list";
 
 function formatTime(iso: string): string {
   const date = new Date(iso);
@@ -158,6 +159,14 @@ function VersionCard({
           <span className="text-[11px] text-muted">经过 1 轮修复</span>
         ) : null}
       </div>
+      {data.qa.issues.length > 0 ? (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-[11px] text-muted underline-offset-4 hover:text-ink hover:underline">
+            查看 neve 的复核发现（{data.qa.issues.length}）
+          </summary>
+          <QaIssueList issues={data.qa.issues} />
+        </details>
+      ) : null}
     </section>
   );
 }

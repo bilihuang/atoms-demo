@@ -3,7 +3,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 import type { ProjectPlan } from "@/lib/agents/schemas";
 import { closeDatabase, getDb } from "@/lib/db";
-import { messages, projects, versions, workspaces } from "@/lib/db/schema";
+import { messages, projects, runs, versions, workspaces } from "@/lib/db/schema";
 import { parseEnv } from "@/lib/env";
 import type { QaOutcome, RestoreVersionResponse, VersionView } from "@/lib/types";
 import { createProjectWithInitialRun, getProjectState, getPublicAppData, listProjects } from "@/lib/server/projects";
@@ -155,6 +155,48 @@ describe("project and version integration", () => {
       id: created.projectId,
       currentVersionNumber: null,
     });
+  });
+
+  it("returns the persisted QA issues of the latest failed run", async () => {
+    const workspaceId = randomUUID();
+    createdWorkspaces.push(workspaceId);
+    const databaseUrl = process.env.DATABASE_URL;
+    if (!databaseUrl) throw new Error("integration test DATABASE_URL is missing");
+    const config = parseEnv({ DATABASE_URL: databaseUrl, LLM_MODE: "mock" });
+    const created = await createProjectWithInitialRun({
+      workspaceId,
+      prompt: "做一个带棋盘的集成测试应用",
+      config,
+    });
+    const failureQa: QaOutcome = {
+      verdict: "fix",
+      issues: [
+        {
+          severity: "blocking",
+          title: "棋盘方块高度可能不一致",
+          detail: "缺少等高行轨道。",
+          requirement: "方块大小一致",
+          source: "rules",
+        },
+      ],
+      attempts: 2,
+      repaired: true,
+      semanticChecked: true,
+    };
+
+    await getDb()
+      .update(runs)
+      .set({
+        status: "failed",
+        error: "未通过 neve 验收：棋盘方块高度可能不一致。",
+        qa: failureQa,
+        finishedAt: new Date(),
+      })
+      .where(eq(runs.projectId, created.projectId));
+
+    const state = await getProjectState(created.projectId, workspaceId);
+    expect(state?.latestRun?.status).toBe("failed");
+    expect(state?.latestRun?.qa).toEqual(failureQa);
   });
 
   it("serves, restores, and publishes versions through API routes with workspace isolation", async () => {

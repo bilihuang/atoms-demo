@@ -43,13 +43,15 @@
 - bili / william / neve 三角色流水线、真实 DeepSeek 与 Mock 模式、SSE 流式进度、停止、重试、配额和并发保护。
 - 沙箱预览、Console 捕获、`window.atoms.storage`、项目 KV、公开访客 KV 隔离。
 - 发布/更新发布、稳定公开链接、公开页数据隔离。
+- QA 失败可解释性：实时问题清单、失败后 QA 详情持久化与刷新保留、语义复核格式异常降级；自动修复上限仍为 1 轮。
+- 棋类/网格游戏的确定性布局检查（四列方形棋盘必须等高行轨道或方形格子）与明确的无移动不生成规则。
 - React + TypeScript 多文件工程生成、固定 Vite 脚手架、源文件解析/验证、esbuild 编译与版本快照；线上真实 DeepSeek 生成、预览交互/持久化、发布与公开访客隔离已验证。
 - 版本历史、历史预览、恢复为新快照、只读文件树代码查看（旧版本兼容单个 `index.html`）。
 - 持久侧边栏、路由级加载骨架、Home/最近项目预取和导航查询裁剪。
 - GitHub Actions CI：PostgreSQL 16 service + 迁移 + lint + typecheck + 单元/组件测试 + API/数据库集成测试 + 生产构建。
 - 生产 Dockerfile（Next.js standalone、非 root、健康检查）、自托管说明。
 - OpenSpec：现有 specs 已同步；`build-atoms-demo`、`add-version-history-and-code-view` 和 `add-react-project-generation` 均已完成并归档；`openspec validate --all --strict` 通过。
-- 自动化验证：103 个单元/组件测试（19 个测试文件）+ 2 个 API/数据库集成测试；lint、typecheck、test、integration、build 全部通过。
+- 自动化验证：110 个单元/组件测试（21 个测试文件）+ 3 个 API/数据库集成测试；lint、typecheck、test、integration、build 全部通过。
 
 ### 明确没做或暂缓
 

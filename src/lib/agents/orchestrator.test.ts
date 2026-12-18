@@ -291,6 +291,33 @@ describe("runAgentPipeline", () => {
     expect(result.plan.title).toBe("做一个待办应用");
   });
 
+  it("degrades to deterministic QA with a warning when neve keeps returning invalid formats", async () => {
+    const provider = new ScriptedProvider({
+      plans: [plan],
+      codes: [validOutput],
+      reviews: [
+        { verdict: "pass", issues: "not-an-array" },
+        { verdict: "pass", issues: "still-not-an-array" },
+      ],
+    });
+    const { input, events } = createHarness({ provider });
+
+    const result = await runAgentPipeline(input);
+
+    expect(result.qa.verdict).toBe("pass");
+    expect(result.qa.semanticChecked).toBe(false);
+    expect(result.qa.issues).toEqual([
+      expect.objectContaining({
+        title: "neve 语义复核未完成",
+        severity: "nit",
+        source: "review",
+      }),
+    ]);
+    expect(result.files["src/App.tsx"]).toBe(validApp);
+    expect(provider.jsonCalls).toEqual(["plan", "review", "review"]);
+    expect(events.filter((event) => event.type === "qa")).toHaveLength(1);
+  });
+
   it("can disable semantic QA while still enforcing deterministic rules", async () => {
     const provider = new ScriptedProvider({
       plans: [plan],

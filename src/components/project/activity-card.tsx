@@ -1,5 +1,6 @@
 import { Check, Loader2, XCircle } from "lucide-react";
 import { TEAM } from "@/lib/agents/team";
+import { QaIssueList } from "./qa-issue-list";
 import type { ActivityState } from "./use-project-session";
 
 function StepIcon({ status }: { status: "running" | "done" | "error" }) {
@@ -80,7 +81,7 @@ export function ActivityCard({ activity }: { activity: ActivityState }) {
 
       {showProgress && activity.progress ? (
         <p className="mt-3 rounded-xl border border-line/80 bg-paper/55 px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
-          william 正在写入 HTML
+          william 正在写入 React 工程
           <span className="text-muted">
             {" "}
             · 已写入 {activity.progress.lines} 行 / {activity.progress.chars.toLocaleString("zh-CN")} 字符
@@ -89,19 +90,22 @@ export function ActivityCard({ activity }: { activity: ActivityState }) {
       ) : null}
 
       {activity.qa ? (
-        <p
-          className={
-            activity.qa.outcome.verdict === "pass"
-              ? "mt-3 text-[11px] leading-relaxed text-moss"
-              : "mt-3 text-[11px] leading-relaxed text-danger"
-          }
-        >
-          {activity.qa.outcome.verdict === "pass"
-            ? "neve 验收通过。"
-            : blockingCount > 0
-              ? `neve 发现 ${blockingCount} 个阻塞问题，交给 william 修复。`
-              : "neve 提出了修改意见，交给 william 处理。"}
-        </p>
+        <div>
+          <p
+            className={
+              activity.qa.outcome.verdict === "pass"
+                ? "mt-3 text-[11px] leading-relaxed text-moss"
+                : "mt-3 text-[11px] leading-relaxed text-danger"
+            }
+          >
+            {activity.qa.outcome.verdict === "pass"
+              ? "neve 验收通过。"
+              : blockingCount > 0
+                ? `neve 发现 ${blockingCount} 个阻塞问题，交给 william 修复。`
+                : "neve 提出了修改意见，交给 william 处理。"}
+          </p>
+          <QaIssueList issues={activity.qa.outcome.issues} />
+        </div>
       ) : null}
     </section>
   );

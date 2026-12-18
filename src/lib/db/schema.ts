@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { ProjectPlan } from "@/lib/agents/schemas";
 import type { AgentId } from "@/lib/agents/team";
-import type { MessageData, MessageKind, MessageRole, ProjectFiles, RunStatus } from "@/lib/types";
+import type { MessageData, MessageKind, MessageRole, ProjectFiles, QaOutcome, RunStatus } from "@/lib/types";
 
 const createdAtColumn = () =>
   timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull();
@@ -79,6 +79,8 @@ export const runs = pgTable(
       .references(() => messages.id, { onDelete: "cascade" }),
     status: text("status").$type<RunStatus>().notNull().default("queued"),
     plan: jsonb("plan").$type<ProjectPlan | null>(),
+    // Final QA details for the run, kept so a failed run can explain its blocking issues after reload.
+    qa: jsonb("qa").$type<QaOutcome | null>(),
     error: text("error"),
     startedAt: timestamp("started_at", { withTimezone: true, mode: "date" }),
     finishedAt: timestamp("finished_at", { withTimezone: true, mode: "date" }),

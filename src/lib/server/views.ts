@@ -37,7 +37,7 @@ export function toVersionView(
 
 type RunSummaryFields = Pick<
   Run,
-  "id" | "status" | "error" | "userMessageId" | "createdAt" | "finishedAt"
+  "id" | "status" | "error" | "qa" | "userMessageId" | "createdAt" | "finishedAt"
 >;
 
 export function toRunSummary(row: RunSummaryFields): RunSummary {
@@ -45,6 +45,7 @@ export function toRunSummary(row: RunSummaryFields): RunSummary {
     id: row.id,
     status: row.status,
     error: row.error,
+    qa: row.qa,
     userMessageId: row.userMessageId,
     createdAt: row.createdAt.toISOString(),
     finishedAt: row.finishedAt ? row.finishedAt.toISOString() : null,

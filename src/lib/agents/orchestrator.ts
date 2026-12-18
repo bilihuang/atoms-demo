@@ -137,6 +137,14 @@ function reviewToQaIssues(review: QaReview): QaIssue[] {
   }));
 }
 
+function isSemanticFormatFailure(error: unknown): boolean {
+  return (
+    (error instanceof PipelineError && error.code === "review-invalid") ||
+    (error instanceof LlmError &&
+      (error.code === "invalid-json" || error.code === "empty-response"))
+  );
+}
+
 function repairOutput(candidate: RawCandidate): string {
   if (candidate.files && Object.keys(candidate.files).length > 0) {
     return formatProjectFiles(candidate.files);
@@ -208,7 +216,7 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
         const raw = await provider.generateJson(task, messages, {
           signal,
           timeoutMs: input.limits.jsonTimeoutMs,
-          maxOutputTokens: task === "plan" ? 1_500 : 2_000,
+          maxOutputTokens: task === "plan" ? 1_500 : 3_000,
         });
         const parsed = schema.safeParse(raw);
         if (parsed.success) return parsed.data;
@@ -360,17 +368,31 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
         let semanticChecked = false;
 
         if (!ruleHasBlocking && input.semanticReview && candidate.files) {
-          semanticChecked = true;
-          semanticReview = await callJson(
-            "review",
-            buildReviewMessages({
-              userPrompt: input.userPrompt,
-              plan: plan.plan,
-              files: mergeProjectFiles(candidate.files),
-            }),
-            qaReviewSchema,
-            "neve 的复核结果格式不符合要求",
-          );
+          try {
+            semanticReview = await callJson(
+              "review",
+              buildReviewMessages({
+                userPrompt: input.userPrompt,
+                plan: plan.plan,
+                files: mergeProjectFiles(candidate.files),
+              }),
+              qaReviewSchema,
+              "neve 的复核结果格式不符合要求",
+            );
+            semanticChecked = true;
+          } catch (error) {
+            // Semantic review is an optional second layer. A reviewer format
+            // failure must not discard a project that passed deterministic
+            // rules and compilation; expose a visible warning instead.
+            if (!isSemanticFormatFailure(error)) throw error;
+            allRuleIssues.push({
+              severity: "nit",
+              title: "neve 语义复核未完成",
+              detail:
+                "neve 的复核结果格式异常，本次仅使用确定性规则与编译检查。版本已经通过编译检查，可继续迭代或重新生成以获得完整语义复核。",
+              source: "review",
+            });
+          }
         }
 
         const semanticIssues = semanticReview ? reviewToQaIssues(semanticReview) : [];

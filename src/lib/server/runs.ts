@@ -346,7 +346,7 @@ export async function completeRunWithVersion(input: {
 
     await tx
       .update(runs)
-      .set({ status: "succeeded", finishedAt: now, error: null })
+      .set({ status: "succeeded", finishedAt: now, error: null, qa: input.qa })
       .where(eq(runs.id, run.id));
 
     return { version: toVersionMeta(version), message: toMessageView(message) };
@@ -358,12 +358,14 @@ export async function finishRun(input: {
   runId: string;
   status: "failed" | "cancelled";
   error?: string | null;
+  qa?: QaOutcome | null;
 }): Promise<void> {
   await getDb()
     .update(runs)
     .set({
       status: input.status,
       error: input.error ?? null,
+      qa: input.qa ?? null,
       finishedAt: new Date(),
     })
     .where(

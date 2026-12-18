@@ -149,6 +149,7 @@ export async function getProjectState(
         id: runs.id,
         status: runs.status,
         error: runs.error,
+        qa: runs.qa,
         userMessageId: runs.userMessageId,
         createdAt: runs.createdAt,
         finishedAt: runs.finishedAt,
