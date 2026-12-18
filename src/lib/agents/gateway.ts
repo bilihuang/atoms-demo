@@ -13,8 +13,14 @@ export interface ModelCallOptions {
   maxOutputTokens: number;
 }
 
+export interface StreamFinishInfo {
+  /** Provider finish_reason. "length" means the output hit the token budget and may be cut off. */
+  finishReason: string | null;
+}
+
 export interface StreamCallOptions extends ModelCallOptions {
   onDelta?: (delta: string) => void;
+  onFinish?: (info: StreamFinishInfo) => void;
 }
 
 export interface LlmProvider {

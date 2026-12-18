@@ -12,6 +12,7 @@ describe("parseEnv", () => {
     expect(config.llm.apiKey).toBeUndefined();
     expect(config.llm.model).toBe("deepseek-chat");
     expect(config.llm.semanticReview).toBe(true);
+    expect(config.llm.maxOutputTokens).toBe(16_000);
     expect(config.limits.maxRunsPerDay).toBe(20);
   });
 

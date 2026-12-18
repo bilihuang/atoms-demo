@@ -26,11 +26,13 @@ export class PipelineError extends Error {
 
 export class QaFailureError extends PipelineError {
   readonly qa: QaOutcome;
+  readonly truncated: boolean;
 
-  constructor(message: string, qa: QaOutcome) {
+  constructor(message: string, qa: QaOutcome, truncated = false) {
     super(message, "qa-failed");
     this.name = "QaFailureError";
     this.qa = qa;
+    this.truncated = truncated;
   }
 }
 
@@ -68,6 +70,8 @@ export interface PipelineResult {
 interface RawCandidate {
   candidate: string;
   extracted: boolean;
+  /** finish_reason was "length", or the candidate has no closing </html> tag. */
+  truncated: boolean;
 }
 
 function describeError(error: unknown): string {
@@ -231,7 +235,12 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
           plan: plan.plan,
           currentVersion: attempt === 1 ? input.currentVersion : null,
           repair: repair
-            ? { candidateHtml: repair.candidate, issues: repair.issues, attempt }
+            ? {
+                candidateHtml: repair.candidate,
+                issues: repair.issues,
+                attempt,
+                truncated: repair.truncated,
+              }
             : undefined,
         });
 
@@ -239,6 +248,7 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
         let lines = 1;
         let lastEmittedChars = 0;
         let lastEmittedAt = 0;
+        let finishReason: string | null = null;
 
         const emitProgress = (): void => {
           hooks.emit({
@@ -256,6 +266,9 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
           signal,
           timeoutMs: input.limits.buildTimeoutMs,
           maxOutputTokens: input.limits.maxOutputTokens,
+          onFinish: (info) => {
+            finishReason = info.finishReason;
+          },
           onDelta: (delta) => {
             chars += delta.length;
             for (let index = 0; index < delta.length; index += 1) {
@@ -271,7 +284,9 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
         lines = countLines(streamed);
         emitProgress();
         const extracted = extractHtmlDocument(streamed);
-        return { candidate: extracted ?? streamed, extracted: extracted !== null };
+        const candidate = extracted ?? streamed;
+        const truncated = finishReason === "length" || !/<\/html>/i.test(candidate);
+        return { candidate, extracted: extracted !== null, truncated };
       },
     );
   }
@@ -335,10 +350,11 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
       candidate: candidate.candidate,
       extracted: candidate.extracted,
       issues: qa.issues,
+      truncated: candidate.truncated,
     });
     const repairedQa = await reviewCandidate(repair, 2);
     if (repairedQa.verdict === "fix") {
-      throw new QaFailureError("neve 在修复后仍未通过验收", { ...repairedQa, repaired: true });
+      throw new QaFailureError("neve 在修复后仍未通过验收", { ...repairedQa, repaired: true }, repair.truncated);
     }
     candidate = repair;
     qa = { ...repairedQa, repaired: true };

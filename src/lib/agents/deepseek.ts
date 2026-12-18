@@ -245,6 +245,7 @@ export function createDeepSeekProvider(options: DeepSeekProviderOptions): LlmPro
       let buffer = "";
       let full = "";
       let finished = false;
+      let finishReason: string | null = null;
 
       while (!finished) {
         let chunk: ReadableStreamReadResult<Uint8Array>;
@@ -266,14 +267,16 @@ export function createDeepSeekProvider(options: DeepSeekProviderOptions): LlmPro
               finished = true;
               break;
             }
-            parsedStreamLine(data, (delta) => {
-              full += delta;
+            const parsed = parseStreamLine(data);
+            if (parsed.finishReason) finishReason = parsed.finishReason;
+            if (parsed.delta) {
+              full += parsed.delta;
               try {
-                callOptions.onDelta?.(delta);
+                callOptions.onDelta?.(parsed.delta);
               } catch {
                 // A broken observer must never break generation.
               }
-            });
+            }
           }
           newline = buffer.indexOf("\n");
         }
@@ -281,6 +284,11 @@ export function createDeepSeekProvider(options: DeepSeekProviderOptions): LlmPro
 
       if (!full) {
         throw new LlmError("模型没有返回内容", { code: "empty-response", retryable: true });
+      }
+      try {
+        callOptions.onFinish?.({ finishReason });
+      } catch {
+        // Observers are advisory; never let them change the generation result.
       }
       return full;
     } catch (error) {
@@ -300,7 +308,7 @@ export function createDeepSeekProvider(options: DeepSeekProviderOptions): LlmPro
   return { mode: "deepseek", generateJson, streamText };
 }
 
-function parsedStreamLine(data: string, onDelta: (delta: string) => void): void {
+function parseStreamLine(data: string): { delta: string | null; finishReason: string | null } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(data);
@@ -316,11 +324,20 @@ function parsedStreamLine(data: string, onDelta: (delta: string) => void): void 
     });
   }
   const choices = (parsed as { choices?: unknown }).choices;
-  if (!Array.isArray(choices)) return;
-  const first = choices[0] as { delta?: { content?: unknown } } | undefined;
-  if (typeof first?.delta?.content === "string" && first.delta.content.length > 0) {
-    onDelta(first.delta.content);
-  }
+  if (!Array.isArray(choices)) return { delta: null, finishReason: null };
+  const first = choices[0] as
+    | { delta?: { content?: unknown }; finish_reason?: unknown }
+    | undefined;
+  return {
+    delta:
+      typeof first?.delta?.content === "string" && first.delta.content.length > 0
+        ? first.delta.content
+        : null,
+    finishReason:
+      typeof first?.finish_reason === "string" && first.finish_reason.length > 0
+        ? first.finish_reason
+        : null,
+  };
 }
 
 function extractMessageContent(payload: unknown): string | null {

@@ -12,7 +12,13 @@ export interface BuildPromptInput {
   userPrompt: string;
   plan: ProjectPlan;
   currentVersion: { number: number; summary: string; html: string } | null;
-  repair?: { candidateHtml: string; issues: QaIssue[]; attempt: number };
+  repair?: {
+    candidateHtml: string;
+    issues: QaIssue[];
+    attempt: number;
+    /** The previous candidate was cut off by the model's output-token limit. */
+    truncated?: boolean;
+  };
 }
 
 export interface ReviewPromptInput {
@@ -56,7 +62,7 @@ Output contract:
   Load persisted state on startup, seed sensible defaults when it is null, and persist on every user-visible change. Handle storage failures with an inline error state instead of crashing.
 - The application must be polished and usable: clear hierarchy, intentional visual style, responsive layout (usable at 390px and desktop widths), readable contrast, keyboard-operable controls, visible focus states, labels for inputs, and sensible empty/loading/error states.
 - Use realistic seed content, not lorem ipsum. Do not use browser-native dialogs. Respect prefers-reduced-motion for animations.
-- Keep the implementation compact but complete. Never truncate the document. The design should feel like a thoughtful product, not a generic template.
+- The whole document must fit within one model response. When the feature set is large, favor compact code and fewer decorative extras; never omit required features, closing tags, or the closing </html>. The design should feel like a thoughtful product, not a generic template.
 - Use the same language as the user's request for visible UI copy (Chinese by default).
 - You may make small sensible product decisions inside the plan, but do not add unrelated features.`;
 
@@ -136,6 +142,11 @@ export function buildBuildMessages(input: BuildPromptInput): LlmMessage[] {
     parts.push(
       `neve found blocking issues in the previous candidate (repair attempt ${input.repair.attempt}). Fix only these issues and any nits you can address without regressions:\n${formatIssues(input.repair.issues)}`,
     );
+    if (input.repair.truncated) {
+      parts.push(
+        "The previous candidate was cut off because it exceeded the output-token limit; it is incomplete. Your next response must be a COMPLETE, more compact version of the whole application. Preserve the requested features and existing behavior, but reduce non-essential markup, comments, and repeated CSS so the document properly ends with </html>.",
+      );
+    }
     parts.push(
       `Previous candidate HTML:\n<html_document>\n${input.repair.candidateHtml}\n</html_document>`,
     );

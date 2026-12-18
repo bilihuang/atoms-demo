@@ -194,7 +194,7 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 - [x] SSE 事件、取消、失败/取消后重试、配额（20 次/日/工作区）与并发保护
 - [x] 沙箱 iframe、CSP、运行时注入、`window.atoms.storage`、项目 KV 与公开 KV
 - [x] 桌面/移动预览切换、预览刷新、Console 错误/警告捕获、发布/更新发布、访客隔离
-- [x] 90 个自动化测试（15 个测试文件），覆盖纯逻辑与客户端运行状态机
+- [x] 94 个自动化测试（16 个测试文件），覆盖纯逻辑、截断检测/修复提示与客户端运行状态机
 - [x] `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 通过
 - [x] 用 Chrome 实际走查：键盘新建、API 错误保留输入、失败后重试、停止生成、发布状态、公开页数据
 - [x] 安全自查：仓库无真实密钥/本机路径；密钥只在服务端环境变量；生成 HTML 隔离；错误响应不泄露内部异常
@@ -289,7 +289,7 @@ DEEPSEEK_MODEL=deepseek-chat
 | `MAX_HTML_CHARS` | `250000` | 生成 HTML 最大字符数 |
 | `LLM_JSON_TIMEOUT_MS` | `60000` | 规划/语义复核 JSON 调用超时 |
 | `LLM_BUILD_TIMEOUT_MS` | `240000` | HTML 生成流超时 |
-| `LLM_MAX_OUTPUT_TOKENS` | `8000` | 单次生成输出上限 |
+| `LLM_MAX_OUTPUT_TOKENS` | `16000` | 单次生成输出上限；复杂单文件应用需要足够预算 |
 
 ## 线上部署（Vercel + Neon）
 
@@ -325,7 +325,7 @@ DEEPSEEK_MODEL=deepseek-chat
 pnpm test
 ```
 
-当前 90 个测试 / 15 个测试文件，主要覆盖：
+当前 94 个测试 / 16 个测试文件，主要覆盖：
 
 - 环境变量解析/mock 回退
 - HTML 提取、规则校验、CSP/runtime 组合
@@ -333,6 +333,7 @@ pnpm test
 - bili/william/neve prompt 与 Zod schema
 - 编排器事件顺序、规则 QA、语义 QA、一次修复、修复失败、取消
 - 配额、KV 限制、SSE 分块解析、运行时桥消息校验
+- DeepSeek 流式 `finish_reason` 传递、输出截断检测与自动修复提示
 - 客户端运行状态机（`useProjectSession`）：流事件、终端状态、失败重试
 
 真实 DeepSeek 本地联调（2026-12-18，使用 Neon 数据库）：
@@ -376,6 +377,7 @@ pnpm test
 - **悬挂运行**：平台超时或进程被杀导致流请求消失时，run 可能停留在 running；当前没有后台清理/自动恢复机制。通过 request signal 的取消与客户端中止已经覆盖正常路径。
 - **单文件应用边界**：不支持多文件、框架工程、npm 依赖、真实后端；这是当前产品范围的明确取舍。
 - **模型不确定性**：最多一次修复；如果规则/语义 QA 仍不通过，会明确失败并保留旧版本，不保存半成品。
+- **长输出截断**：复杂项目需要写入完整 HTML。系统会读取模型流的 `finish_reason=length`（以及缺少 `</html>` 的候选）并将其视为截断：自动修复时要求 william 重写更紧凑但完整的版本，最终仍失败会明确提示自动修复次数和截断原因，并保留旧版本。默认输出上限为 16000 tokens；可在部署环境用 `LLM_MAX_OUTPUT_TOKENS` 调整（当前配置上限 32000）。
 - **匿名工作区边界**：cookie 是 bearer 能力，不是账户；清 cookie/换设备无法恢复，不存敏感数据；公开页数据按访客 cookie 隔离。
 - **Chromium DevTools 设备模拟问题**：在 Chrome DevTools 的手机模拟（`isMobile` 且 DPR > 1）下，沙箱 iframe 可能被 Chromium 以错误的 DPR 缩放（已知 Chromium 问题，例如 <https://issues.chromium.org/issues/590532657>）。这不是产品代码的缩放依赖；桌面浏览器、真实手机（建议实机检查）以及 DPR=1 的模拟不受该模拟器问题影响。本次移动布局走查使用 DPR=1 的 390px 窗口确认无横向滚动与功能可用。
 - **Mock 模式不是 AI**：默认 mock 返回固定 Daylist，用于无 key 和确定性测试；README 截图与线上验收来自真实 DeepSeek，模型输出会随提示词和运行而变化。

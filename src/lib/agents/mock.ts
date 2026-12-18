@@ -62,6 +62,7 @@ async function mockStream(
     options.onDelta?.(chunk);
     await wait(24, options.signal);
   }
+  options.onFinish?.({ finishReason: "stop" });
   return MOCK_APP_HTML;
 }
 

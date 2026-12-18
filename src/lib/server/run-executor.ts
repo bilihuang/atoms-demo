@@ -29,7 +29,27 @@ interface RunFailure {
   unexpected: boolean;
 }
 
-function classifyFailure(error: unknown, signal: AbortSignal): RunFailure {
+/** User-facing summary for a QA failure; tests pin down the auto-repair and truncation wording. */
+export function formatQaFailureMessage(error: QaFailureError, hasPreviousVersion: boolean): string {
+  const titles = error.qa.issues
+    .filter((issue) => issue.severity === "blocking")
+    .slice(0, 3)
+    .map((issue) => issue.title)
+    .join("、");
+  const repairs = Math.max(0, error.qa.attempts - 1);
+  const repairNote = repairs > 0 ? `william 自动修复 ${repairs} 次后，` : "";
+  const truncatedNote = error.truncated ? "（模型输出被 token 上限截断）" : "";
+  const keepNote = hasPreviousVersion ? "已保留上一版本。" : "尚未生成可交付版本。";
+  return titles
+    ? `${repairNote}未通过 neve 验收：${titles}${truncatedNote}。${keepNote}`
+    : `${repairNote}未通过 neve 验收${truncatedNote}。${keepNote}`;
+}
+
+function classifyFailure(
+  error: unknown,
+  signal: AbortSignal,
+  hasPreviousVersion: boolean,
+): RunFailure {
   if (
     signal.aborted ||
     (error instanceof LlmError && error.code === "aborted")
@@ -37,16 +57,9 @@ function classifyFailure(error: unknown, signal: AbortSignal): RunFailure {
     return { status: "cancelled", message: "生成已停止。", code: "cancelled", unexpected: false };
   }
   if (error instanceof QaFailureError) {
-    const titles = error.qa.issues
-      .filter((issue) => issue.severity === "blocking")
-      .slice(0, 3)
-      .map((issue) => issue.title)
-      .join("、");
     return {
       status: "failed",
-      message: titles
-        ? `未通过 neve 验收：${titles}。已保留上一版本。`
-        : "未通过 neve 验收，已保留上一版本。",
+      message: formatQaFailureMessage(error, hasPreviousVersion),
       code: error.code,
       unexpected: false,
     };
@@ -77,10 +90,12 @@ export async function executeRun(input: ExecuteRunInput): Promise<void> {
   const { workspaceId, runId, signal, emit } = input;
   emit({ type: "run.started", runId });
 
+  let hasPreviousVersion = false;
   try {
     const config = getConfig();
     const provider = createLlmProvider(config);
     const context = await getRunContext({ workspaceId, runId });
+    hasPreviousVersion = context.currentVersion !== null;
 
     if (signal.aborted) {
       throw new LlmError("生成已取消", { code: "aborted", retryable: false });
@@ -132,7 +147,7 @@ export async function executeRun(input: ExecuteRunInput): Promise<void> {
       messageId: completed.message.id,
     });
   } catch (error) {
-    const failure = classifyFailure(error, signal);
+    const failure = classifyFailure(error, signal, hasPreviousVersion);
     try {
       await finishRun({
         workspaceId,

@@ -76,6 +76,27 @@ describe("prompt builders", () => {
     expect(repair[1].content).toContain("缺少删除");
     expect(repair[1].content).toContain("<html>candidate</html>");
     expect(repair[1].content).toContain("FULL corrected HTML");
+
+    const truncatedRepair = buildBuildMessages({
+      userPrompt: "加一个筛选",
+      plan,
+      currentVersion: null,
+      repair: {
+        candidateHtml: "<html>partial",
+        attempt: 1,
+        truncated: true,
+        issues: [
+          {
+            severity: "blocking",
+            title: "缺少 html 结束标签",
+            detail: "输出可能被截断，缺少 </html>。",
+            source: "rules",
+          },
+        ],
+      },
+    });
+    expect(truncatedRepair[1].content).toContain("output-token limit");
+    expect(truncatedRepair[1].content).toContain("COMPLETE");
   });
 
   it("asks neve to judge against the acceptance criteria and sandbox", () => {

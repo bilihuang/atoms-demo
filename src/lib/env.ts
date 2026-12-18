@@ -103,7 +103,7 @@ export function parseEnv(source: Record<string, string | undefined>): AppConfig 
       semanticReview: parseBoolean(source.NEVE_SEMANTIC_REVIEW, true),
       jsonTimeoutMs: parsePositiveInt("LLM_JSON_TIMEOUT_MS", source.LLM_JSON_TIMEOUT_MS, 60_000, 240_000),
       buildTimeoutMs: parsePositiveInt("LLM_BUILD_TIMEOUT_MS", source.LLM_BUILD_TIMEOUT_MS, 240_000, 290_000),
-      maxOutputTokens: parsePositiveInt("LLM_MAX_OUTPUT_TOKENS", source.LLM_MAX_OUTPUT_TOKENS, 8_000, 32_000),
+      maxOutputTokens: parsePositiveInt("LLM_MAX_OUTPUT_TOKENS", source.LLM_MAX_OUTPUT_TOKENS, 16_000, 32_000),
     },
     limits: {
       maxPromptChars: parsePositiveInt("MAX_PROMPT_CHARS", source.MAX_PROMPT_CHARS, 2_000, 20_000),

@@ -147,6 +147,7 @@ describe("DeepSeek provider", () => {
       'data: {"choices":[{"delta":{"content":"<!DOCTYPE html>"}}]}\n\n',
       'data: {"choices":[{"delta":{"content":"<html><body><script>"}}]}\n\n',
       'data: {"choices":[{"delta":{"content":"console.error(\\"x\\");</script></body></html>"}}]}\n\n',
+      'data: {"choices":[{"delta":{},"finish_reason":"length"}]}\n\n',
       "data: [DONE]\n\n",
     ].join("");
     const fetchImpl: FakeFetch = async () =>
@@ -164,12 +165,17 @@ describe("DeepSeek provider", () => {
 
     const provider = createProvider(fetchImpl);
     const deltas: string[] = [];
+    let finishReason: string | null | undefined;
     const text = await provider.streamText(messages, {
       timeoutMs: 2000,
       maxOutputTokens: 1000,
       onDelta: (delta) => deltas.push(delta),
+      onFinish: (info) => {
+        finishReason = info.finishReason;
+      },
     });
     expect(text).toBe('<!DOCTYPE html><html><body><script>console.error("x");</script></body></html>');
     expect(deltas.join("")).toBe(text);
+    expect(finishReason).toBe("length");
   });
 });

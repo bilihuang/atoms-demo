@@ -25,15 +25,23 @@ const brokenRulesHtml = `<!DOCTYPE html>
 class ScriptedProvider implements LlmProvider {
   readonly mode = "mock" as const;
   readonly jsonCalls: JsonTask[] = [];
+  readonly streamMessages: LlmMessage[][] = [];
   streamCalls = 0;
   private readonly planResponses: unknown[];
   private readonly reviewResponses: unknown[];
   private readonly codeResponses: string[];
+  private readonly finishReasons: (string | null)[];
 
-  constructor(input: { plans?: unknown[]; reviews?: unknown[]; codes?: string[] }) {
+  constructor(input: {
+    plans?: unknown[];
+    reviews?: unknown[];
+    codes?: string[];
+    finishReasons?: (string | null)[];
+  }) {
     this.planResponses = [...(input.plans ?? [])];
     this.reviewResponses = [...(input.reviews ?? [])];
     this.codeResponses = [...(input.codes ?? [])];
+    this.finishReasons = [...(input.finishReasons ?? [])];
   }
 
   async generateJson(
@@ -56,11 +64,12 @@ class ScriptedProvider implements LlmProvider {
     messages: LlmMessage[],
     options: StreamCallOptions,
   ): Promise<string> {
-    void messages;
     this.streamCalls += 1;
+    this.streamMessages.push(messages);
     const code = this.codeResponses.shift();
     if (code === undefined) throw new Error("No scripted code response");
     options.onDelta?.(code);
+    options.onFinish?.({ finishReason: this.finishReasons.shift() ?? "stop" });
     return code;
   }
 }
@@ -153,6 +162,51 @@ describe("runAgentPipeline", () => {
     expect(qaEvents).toHaveLength(2);
     expect(qaEvents[0]?.type === "qa" && qaEvents[0].outcome.verdict).toBe("fix");
     expect(qaEvents[1]?.type === "qa" && qaEvents[1].outcome.verdict).toBe("pass");
+  });
+
+  it("marks an iteration repair as truncated and tells william to produce a compact, complete file", async () => {
+    const truncatedHtml = `<!DOCTYPE html>
+<html><head><title>Todo</title></head><body>
+<script>window.atoms.storage.get("todos");</script>`;
+    const provider = new ScriptedProvider({
+      plans: [plan],
+      codes: [truncatedHtml, validHtml],
+      reviews: [{ verdict: "pass", issues: [] }],
+      finishReasons: ["length", "stop"],
+    });
+    const { input } = createHarness({ provider });
+
+    const result = await runAgentPipeline(input);
+
+    expect(result.qa.repaired).toBe(true);
+    expect(result.qa.attempts).toBe(2);
+    expect(result.html).toBe(validHtml);
+    expect(provider.streamCalls).toBe(2);
+    const repairPrompt = provider.streamMessages[1]?.[1]?.content ?? "";
+    expect(repairPrompt).toContain("output-token limit");
+    expect(repairPrompt).toContain("COMPLETE");
+  });
+
+  it("records the truncation flag when the repaired output is still incomplete", async () => {
+    const truncatedHtml = `<!DOCTYPE html>
+<html><head><title>Todo</title></head><body>
+<script>window.atoms.storage.get("todos");</script>`;
+    const provider = new ScriptedProvider({
+      plans: [plan],
+      codes: [truncatedHtml, truncatedHtml],
+      finishReasons: ["length", "length"],
+    });
+    const { input } = createHarness({ provider });
+
+    let caught: unknown;
+    try {
+      await runAgentPipeline(input);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(QaFailureError);
+    expect(caught instanceof QaFailureError ? caught.truncated : false).toBe(true);
+    expect(provider.streamCalls).toBe(2);
   });
 
   it("repairs a semantic finding once and requires a final pass", async () => {
