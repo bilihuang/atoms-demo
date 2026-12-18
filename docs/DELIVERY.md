@@ -3,7 +3,7 @@
 > 非官方 Atoms 风格演示：把一句中文需求交给 bili、william、neve 三个智能体角色，产出一个可运行、可保存数据、可迭代、可发布成公开链接的 React + TypeScript Web 应用。
 
 - 在线 Demo：<https://atoms-demo-mu.vercel.app>
-- 公开样例：<https://atoms-demo-mu.vercel.app/s/IicJoqjQhfXstD4n>
+- 公开样例（React 工程）：<https://atoms-demo-mu.vercel.app/s/uBXt5T1vA1PewC5J>
 - 代码仓库：<https://github.com/bilihuang/atoms-demo>
 - 运行、部署和接口细节见 [README](../README.md)；系统约束见 [主 specs](../openspec/specs/)。
 
@@ -43,12 +43,12 @@
 - bili / william / neve 三角色流水线、真实 DeepSeek 与 Mock 模式、SSE 流式进度、停止、重试、配额和并发保护。
 - 沙箱预览、Console 捕获、`window.atoms.storage`、项目 KV、公开访客 KV 隔离。
 - 发布/更新发布、稳定公开链接、公开页数据隔离。
-- React + TypeScript 多文件工程生成、固定 Vite 脚手架、源文件解析/验证、esbuild 编译与版本快照。
+- React + TypeScript 多文件工程生成、固定 Vite 脚手架、源文件解析/验证、esbuild 编译与版本快照；线上真实 DeepSeek 生成、预览交互/持久化、发布与公开访客隔离已验证。
 - 版本历史、历史预览、恢复为新快照、只读文件树代码查看（旧版本兼容单个 `index.html`）。
 - 持久侧边栏、路由级加载骨架、Home/最近项目预取和导航查询裁剪。
 - GitHub Actions CI：PostgreSQL 16 service + 迁移 + lint + typecheck + 单元/组件测试 + API/数据库集成测试 + 生产构建。
 - 生产 Dockerfile（Next.js standalone、非 root、健康检查）、自托管说明。
-- OpenSpec：现有 specs 已同步；历史变更已归档；`build-atoms-demo` 和 `add-version-history-and-code-view` 均完成。
+- OpenSpec：现有 specs 已同步；`build-atoms-demo`、`add-version-history-and-code-view` 和 `add-react-project-generation` 均已完成并归档；`openspec validate --all --strict` 通过。
 - 自动化验证：103 个单元/组件测试（19 个测试文件）+ 2 个 API/数据库集成测试；lint、typecheck、test、integration、build 全部通过。
 
 ### 明确没做或暂缓

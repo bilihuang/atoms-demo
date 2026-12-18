@@ -6,13 +6,13 @@
 
 > 这不是 Atoms 官方产品。界面、文案与视觉均为独立设计，没有使用官方 logo、头像或素材。
 >
-> 当前状态：P0 + P1-A 已完整交付；P1-B 已完成版本切换/恢复、React 多文件工程生成与文件树式只读代码查看；代码已推送到公开仓库，Vercel + Neon 线上部署与线上浏览器验收已通过。
+> 当前状态：P0 + P1-A 已完整交付；P1-B 已完成版本切换/恢复、React 多文件工程生成与文件树式只读代码查看；代码已推送到公开仓库，Vercel + Neon 线上部署与线上浏览器验收（含 React 多文件生成）已通过。
 >
 > 实现思路、当前完成度与后续优先级：[交付说明](<docs/DELIVERY.md>)。
 
 - 代码仓库：<https://github.com/bilihuang/atoms-demo>
 - 线上 Demo：<https://atoms-demo-mu.vercel.app>
-- 线上验收生成的公开样例：<https://atoms-demo-mu.vercel.app/s/IicJoqjQhfXstD4n>
+- 线上验收生成的公开样例（React 工程）：<https://atoms-demo-mu.vercel.app/s/uBXt5T1vA1PewC5J>
 
 [![CI](https://github.com/bilihuang/atoms-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/bilihuang/atoms-demo/actions/workflows/ci.yml)
 
@@ -39,6 +39,10 @@
 | 项目工作台 | 公开分享页 |
 | --- | --- |
 | ![Workspace](docs/screenshots/workspace.png) | ![Public app](docs/screenshots/public-app.png) |
+
+React 工程与文件树（只读代码查看，默认打开 `src/App.tsx`）：
+
+![React project and file tree](docs/screenshots/react-code.png)
 
 ## 快速体验
 
@@ -220,11 +224,11 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 - [x] GitHub Actions CI：迁移 + lint + typecheck + 单元/组件测试 + 集成测试 + 生产构建
 - [x] `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm test:integration`、`pnpm build` 通过
 - [x] 生产 `Dockerfile` + `.dockerignore`（standalone、非 root、容器健康检查）
-- [x] OpenSpec 收尾：旧 change 归档；新增 `add-version-history-and-code-view` 并归档；主 specs 同步并通过 `openspec validate --all --strict`
+- [x] OpenSpec 收尾：旧 change 归档；`add-version-history-and-code-view` 与 `add-react-project-generation` 已补录并归档；主 specs 同步并通过 `openspec validate --all --strict`
 - [x] 用 Chrome 实际走查：键盘新建、API 错误保留输入、失败后重试、停止生成、发布状态、公开页数据
 - [x] 安全自查：仓库无真实密钥/本机路径；密钥只在服务端环境变量；React 源文件与编译预览隔离；错误响应不泄露内部异常
 - [x] 推送到公开仓库 `bilihuang/atoms-demo`（默认分支 `master`）
-- [x] 真实 DeepSeek 端到端生成（本地：QA 发现 2 个问题后触发修复并最终通过；线上：简单待办生成约 36.6 秒）
+- [x] 真实 DeepSeek 端到端生成：上一轮单文件版本本地修复链路；本轮 React 多文件版本本地生成/迭代、线上生成约 24 秒、预览持久化、发布与访客隔离
 - [x] Vercel + Neon 线上部署（真实 DeepSeek 与 Neon 连接），线上浏览器验收通过
 
 **本轮未包含 / 后续范围：**
@@ -404,28 +408,30 @@ CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类
 - 项目创建事务与工作区隔离
 - 版本读取/恢复 API（含源文件复制）、工作区鉴权、发布快照（真实 PostgreSQL）
 
-真实 DeepSeek 本地联调（2026-12-18，使用 Neon 数据库）：
+真实 DeepSeek 本地联调（2026-12-18，使用本地测试数据库、真实 DeepSeek API）：
 
 - 输入：「做一个简单的每日待办清单应用」
-- 结果：约 28.4 秒完成；bili 规划 → william 生成 → neve 语义复核发现 2 个问题（verdict: fix）→ william 修复 → neve 复验通过
-- 产出：Version 1，HTML 约 14.3K 字符；使用 `window.atoms.storage`，未引用外部脚本/样式
-- 说明：这是一次真实模型冒烟，不代表所有提示词的质量与耗时；复杂需求仍需回归
+- 结果：生成 Version 1，共 11 个项目文件（固定脚手架 + `src/App.tsx` / `src/styles.css` + 其他源文件）；bili 规划、william 生成、neve 语义复核通过，React 预览可运行。
+- 继续输入：「把页面标题改成「我的每日计划」，保留现有功能。」生成 Version 2：标题已更新，原有功能保留；切换回 Version 1 后，代码查看仍能加载 11 个文件的文件树。
+- 说明：这是一次真实模型冒烟，不代表所有提示词的质量与耗时；复杂需求仍需回归。上一轮单文件版本也已完成本地与线上联调（曾出现语义复核发现 2 个问题、触发修复后通过的情况）。
 
-线上验收记录（2026-12-18，Vercel + Neon + 真实 DeepSeek）：
+线上 React 工程验收记录（2026-12-18，Vercel + Neon + 真实 DeepSeek）：
 
 - 环境：Vercel Production（Next.js）、Neon PostgreSQL、DeepSeek Chat。当前网络访问 Vercel 默认域名需要代理，本次验收通过本地系统代理完成。
-- Home 返回 200，未出现「当前使用本地 Mock 模型」提示；侧边栏显示「DeepSeek 已连接」。
-- 新建项目输入「做一个简单的每日待办清单应用」，约 36.6 秒得到 Version 1；bili 计划、william 实现、neve 语义复核通过（QA 1 个非阻塞 issue，未触发修复）。
-- 在沙箱预览中新增「线上验收待办 A」；整页刷新后该待办仍在。
-- 继续对话「把页面标题改成「我的每日计划」，保留现有功能。」生成 Version 2：应用标题已更新，已有待办保留；本次 QA 0 个 issue。
-- 发布 Version 2：<https://atoms-demo-mu.vercel.app/s/IicJoqjQhfXstD4n>。
-- 用全新浏览器上下文打开公开页：应用可运行，不显示聊天/版本信息；作者私有的「线上验收待办 A」不可见。
-- 第一个公开访客新增「访客待办 C」，刷新后仍在；第二个访客既看不到作者的 A，也看不到访客一的 C。
-- P1-B 版本部分：线上在一个有 4 个历史版本的样例项目中切换到 Version 1、查看只读代码，再恢复 Version 2 为新快照 Version 5；页面与数据库当前版本一致，查看历史版本时对话输入处于锁定状态。
-- 验收期间无 console error / page error。
+- Home 返回 200，显示新文案「生成的是 React + TypeScript 工程」，未出现 Mock 提示；侧边栏显示「DeepSeek 已连接」。
+- 新建项目输入「做一个简单的每日待办清单应用」，约 24 秒得到 Version 1；生成 11 个项目文件，React 预览可运行，neve 语义复核通过。
+- 代码查看显示 React 工程与文件树，默认打开 `src/App.tsx`，共 11 个文件；线上 Vercel 函数内成功解析 React/ReactDOM 与 esbuild。
+- 在预览中新增「线上验收 React 待办」，整页刷新后仍保留；无 console error / page error。
+- 发布 Version 1：<https://atoms-demo-mu.vercel.app/s/uBXt5T1vA1PewC5J>。
+- 用全新浏览器上下文打开公开页：应用可运行，只显示应用本身，不显示聊天、版本或源码；作者私有的「线上验收 React 待办」不可见。
+- 第一个公开访客新增「公开访客 React 待办」，刷新后仍在；第二个公开访客既看不到作者数据，也看不到第一个访客的数据。
+- 移动端 390px 下项目工作台的文件树与代码区域可用，无页面横向滚动；本地真实迭代 v2 与历史版本文件树读取通过。
 
-本次本地浏览器走查（Chrome；功能路径使用 Mock 模式，另执行了上述真实模型 API 生成）记录：
+本次及此前浏览器走查（Chrome；功能路径使用 Mock 模式，另执行了上述真实模型 API 生成）记录：
 
+- React 多文件：Mock 与真实 DeepSeek 的 13/11 文件工程生成、文件树切换与复制、历史版本文件树读取、预览交互与刷新持久化
+- standalone-only 运行（不依赖仓库根 `node_modules`）下真实 Mock 生成、esbuild 编译与预览成功
+- 390px 视口下文件树、代码区域可用，页面无横向滚动
 - 键盘提交空需求/有效需求；API 500 时输入保留并显示错误
 - Home → 项目页自动开始 → Version 1 预览可交互
 - 预览新增待办 → 刷新页面/刷新预览 → 数据仍在
@@ -441,8 +447,8 @@ CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类
 ## 已知问题与边界
 
 - **Vercel 默认域名访问**：当前网络无法直连 Vercel 默认域名（疑似地区性 DNS/网络限制），本次线上验收通过本地系统代理完成。评审或用户网络若同样受限，请配置代理，或使用自定义域名/自托管方案；应用代码本身不依赖该代理。
-- **真实 DeepSeek 目前完成了两次端到端冒烟（本地 + 线上）**：provider/编排另有假 fetch 与脚本化 provider 测试；复杂提示词的质量、耗时与失败率仍需更多回归。
-- **Vercel 函数时长**：真实模型的本地/线上简单生成分别约 28.4s / 36.6s；更复杂需求（多轮修复、长输出）可能接近或超过平台函数时长上限。Mock 模式没有该问题。
+- **真实 DeepSeek 已完成多次端到端冒烟（本地 + 线上，含单文件与 React 多文件版本）**：provider/编排另有假 fetch 与脚本化 provider 测试；复杂提示词的质量、耗时与失败率仍需更多回归。
+- **Vercel 函数时长**：本轮真实 React 生成线上约 24s；更复杂需求（多轮修复、长输出）可能接近或超过平台函数时长上限。Mock 模式没有该问题。
 - **悬挂运行**：平台超时或进程被杀导致流请求消失时，run 可能停留在 running；当前没有后台清理/自动恢复机制。通过 request signal 的取消与客户端中止已经覆盖正常路径。
 - **React 工程边界**：当前固定 React/TypeScript + Vite 脚手架，只允许 React 依赖、相对模块和 `src/**` 源文件；不支持任意 npm 包、真实后端、在线编辑或多页面路由生成。代码查看只读。
 - **预览体积与运行时依赖**：React 19 生产运行时压缩后约 230KB，随每个版本的编译 HTML 保存在版本记录中；运行流依赖 esbuild 与 React/ReactDOM 客户端文件，构建配置通过 `outputFileTracingIncludes` 把两者纳入路由追踪，Vercel 和 standalone/Docker 都需要保留这些文件。
