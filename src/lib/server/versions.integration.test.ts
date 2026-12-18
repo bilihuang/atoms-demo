@@ -1,0 +1,205 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { eq, inArray } from "drizzle-orm";
+import type { ProjectPlan } from "@/lib/agents/schemas";
+import { closeDatabase, getDb } from "@/lib/db";
+import { messages, projects, versions, workspaces } from "@/lib/db/schema";
+import { parseEnv } from "@/lib/env";
+import type { QaOutcome, RestoreVersionResponse, VersionView } from "@/lib/types";
+import { createProjectWithInitialRun, getProjectState, getPublicAppData } from "@/lib/server/projects";
+import { publishProject } from "@/lib/server/publications";
+import { requireWorkspaceId } from "@/lib/server/workspace";
+import { GET as getVersionRoute } from "@/app/api/projects/[id]/versions/[versionId]/route";
+import { POST as restoreVersionRoute } from "@/app/api/projects/[id]/versions/[versionId]/restore/route";
+
+vi.mock("@/lib/server/workspace", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/workspace")>();
+  return { ...actual, requireWorkspaceId: vi.fn() };
+});
+
+const planV1: ProjectPlan = {
+  title: "版本集成测试",
+  summary: "第一版",
+  planSteps: [{ title: "搭建界面", detail: "生成静态页面" }],
+  acceptance: ["可以查看内容"],
+  dataKeys: ["items"],
+};
+
+const planV2: ProjectPlan = {
+  ...planV1,
+  summary: "第二版",
+};
+
+const qa: QaOutcome = {
+  verdict: "pass",
+  issues: [],
+  attempts: 1,
+  repaired: false,
+  semanticChecked: true,
+};
+
+const v1Html = "<!DOCTYPE html><html><body>第一版</body></html>";
+const v2Html = "<!DOCTYPE html><html><body>第二版</body></html>";
+const createdWorkspaces: string[] = [];
+
+afterEach(async () => {
+  const ids = createdWorkspaces.splice(0);
+  if (ids.length === 0) return;
+  await getDb().delete(workspaces).where(inArray(workspaces.id, ids));
+});
+
+afterAll(async () => {
+  await closeDatabase();
+});
+
+async function createWorkspace(): Promise<string> {
+  const id = randomUUID();
+  const db = getDb();
+  await db.insert(workspaces).values({ id });
+  createdWorkspaces.push(id);
+  return id;
+}
+
+async function createVersionedProject(workspaceId: string) {
+  const db = getDb();
+  const [project] = await db
+    .insert(projects)
+    .values({
+      workspaceId,
+      name: "版本集成测试",
+      summary: planV2.summary,
+      brief: planV2,
+    })
+    .returning();
+  if (!project) throw new Error("failed to create project fixture");
+
+  const [v1] = await db
+    .insert(versions)
+    .values({
+      projectId: project.id,
+      number: 1,
+      html: v1Html,
+      summary: planV1.summary,
+      plan: planV1,
+    })
+    .returning();
+  const [v2] = await db
+    .insert(versions)
+    .values({
+      projectId: project.id,
+      number: 2,
+      html: v2Html,
+      summary: planV2.summary,
+      plan: planV2,
+      parentVersionId: v1?.id ?? null,
+    })
+    .returning();
+  if (!v1 || !v2) throw new Error("failed to create version fixtures");
+
+  await db
+    .update(projects)
+    .set({ currentVersionId: v2.id, summary: planV2.summary, brief: planV2 })
+    .where(eq(projects.id, project.id));
+
+  await db.insert(messages).values({
+    projectId: project.id,
+    role: "assistant",
+    agent: "william",
+    kind: "version",
+    content: "第一版已完成。",
+    data: {
+      versionId: v1.id,
+      versionNumber: 1,
+      summary: planV1.summary,
+      qa,
+      repaired: false,
+    },
+  });
+
+  return { projectId: project.id, v1, v2 };
+}
+
+describe("project and version integration", () => {
+  it("creates a queued project transactionally and isolates it by workspace", async () => {
+    const workspaceId = randomUUID();
+    createdWorkspaces.push(workspaceId);
+    const databaseUrl = process.env.DATABASE_URL;
+    if (!databaseUrl) throw new Error("integration test DATABASE_URL is missing");
+    const config = parseEnv({ DATABASE_URL: databaseUrl, LLM_MODE: "mock" });
+
+    const created = await createProjectWithInitialRun({
+      workspaceId,
+      prompt: "做一个集成测试待办应用",
+      config,
+    });
+    const state = await getProjectState(created.projectId, workspaceId);
+
+    expect(state?.messages[0]?.role).toBe("user");
+    expect(state?.messages[0]?.content).toBe("做一个集成测试待办应用");
+    expect(state?.latestRun?.status).toBe("queued");
+    expect(state?.currentVersion).toBeNull();
+    expect(await getProjectState(created.projectId, randomUUID())).toBeNull();
+  });
+
+  it("serves, restores, and publishes versions through API routes with workspace isolation", async () => {
+    const workspaceId = await createWorkspace();
+    const otherWorkspaceId = await createWorkspace();
+    const fixture = await createVersionedProject(workspaceId);
+    const publication = await publishProject({
+      workspaceId,
+      projectId: fixture.projectId,
+    });
+    expect(publication.versionNumber).toBe(2);
+
+    const workspaceRequirement = vi.mocked(requireWorkspaceId);
+    workspaceRequirement.mockResolvedValue(otherWorkspaceId);
+    const denied = await getVersionRoute(new Request("http://integration.test"), {
+      params: Promise.resolve({ id: fixture.projectId, versionId: fixture.v1.id }),
+    });
+    expect(denied.status).toBe(404);
+
+    workspaceRequirement.mockResolvedValue(workspaceId);
+    const read = await getVersionRoute(new Request("http://integration.test"), {
+      params: Promise.resolve({ id: fixture.projectId, versionId: fixture.v1.id }),
+    });
+    expect(read.status).toBe(200);
+    const readBody = (await read.json()) as { version: VersionView };
+    expect(readBody.version.html).toBe(v1Html);
+
+    const restore = await restoreVersionRoute(
+      new Request("http://integration.test", { method: "POST" }),
+      { params: Promise.resolve({ id: fixture.projectId, versionId: fixture.v1.id }) },
+    );
+    expect(restore.status).toBe(201);
+    const restoreBody = (await restore.json()) as RestoreVersionResponse;
+    expect(restoreBody.version.number).toBe(3);
+    expect(restoreBody.version.html).toBe(v1Html);
+    expect(restoreBody.message.agent).toBeNull();
+    expect(restoreBody.message.kind).toBe("version");
+
+    const state = await getProjectState(fixture.projectId, workspaceId);
+    expect(state?.currentVersion?.number).toBe(3);
+    expect(state?.versions.map((version) => version.number)).toEqual([1, 2, 3]);
+    expect(state?.project.brief).toEqual(planV1);
+    expect(state?.project.summary).toBe(planV1.summary);
+    expect(state?.versions.find((version) => version.number === 3)?.parentVersionId).toBe(
+      fixture.v2.id,
+    );
+
+    const restoreData = restoreBody.message.data;
+    expect(restoreData).not.toBeNull();
+    if (restoreData && "qa" in restoreData) {
+      expect(restoreData.qa).toEqual(qa);
+    }
+
+    // Publishing is a snapshot: restoring the project must not change the live URL until republish.
+    const publicApp = await getPublicAppData(publication.slug);
+    expect(publicApp?.versionNumber).toBe(2);
+    expect(publicApp?.html).toBe(v2Html);
+
+    const oldVersion = await getVersionRoute(new Request("http://integration.test"), {
+      params: Promise.resolve({ id: fixture.projectId, versionId: fixture.v1.id }),
+    });
+    expect(oldVersion.status).toBe(200);
+  });
+});

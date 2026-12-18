@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.{ts,tsx}"],
+    exclude: ["**/node_modules/**", "**/.git/**", "src/**/*.integration.test.ts"],
     restoreMocks: true,
     clearMocks: true,
   },

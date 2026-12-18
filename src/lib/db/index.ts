@@ -32,3 +32,11 @@ export function getDb(): Database {
   }
   return globalForDatabase.__atomsDemoDatabase;
 }
+
+/** Close the shared pool so tests and shutdown hooks can exit without idle sockets. */
+export async function closeDatabase(): Promise<void> {
+  const database = globalForDatabase.__atomsDemoDatabase;
+  if (!database) return;
+  globalForDatabase.__atomsDemoDatabase = undefined;
+  await database.$client.end({ timeout: 5 });
+}
