@@ -15,10 +15,13 @@ export function createPromptSchema(maxChars: number) {
 
 export const frontendStackSchema = z.enum(FRONTEND_STACK_IDS);
 
-/** Release-blocking creation fields; existing prompt-only clients default to React. */
+/**
+ * Optional explicit stack override. When it is omitted, the project creation
+ * route infers React or Vue from the prompt and otherwise defaults to React.
+ */
 export function createProjectSchema(maxChars: number) {
   return createPromptSchema(maxChars).extend({
-    stack: frontendStackSchema.optional().default("react"),
+    stack: frontendStackSchema.optional(),
   });
 }
 

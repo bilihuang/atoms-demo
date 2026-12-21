@@ -26,29 +26,24 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("HomeHero stack selector", () => {
-  it("defaults to React and offers Vue", () => {
+describe("HomeHero prompt-driven stack", () => {
+  it("does not show a stack selector in the prompt form", () => {
     render(<HomeHero projects={[]} maxPromptChars={2000} mockMode={false} />);
 
-    const react = screen.getByRole("radio", { name: "React" });
-    const vue = screen.getByRole("radio", { name: "Vue" });
-    expect(react).toBeInstanceOf(HTMLInputElement);
-    expect(vue).toBeInstanceOf(HTMLInputElement);
-    expect((react as HTMLInputElement).checked).toBe(true);
-    expect((vue as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByRole("group", { name: "前端技术栈" })).toBeTruthy();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByRole("group", { name: "前端技术栈" })).toBeNull();
+    expect(screen.getByText(/默认 React，可在描述中指定 Vue 3/)).toBeTruthy();
   });
 
-  it("submits the selected Vue stack with the project prompt", async () => {
+  it("sends only the prompt so the server can infer the stack", async () => {
     vi.mocked(postJson).mockResolvedValue({
       ok: true,
       data: { projectId: "project-1", runId: "run-1" },
     });
     render(<HomeHero projects={[]} maxPromptChars={2000} mockMode={false} />);
 
-    fireEvent.click(screen.getByRole("radio", { name: "Vue" }));
     fireEvent.change(screen.getByLabelText("描述你想构建的应用"), {
-      target: { value: "做一个 Vue 待办应用" },
+      target: { value: "用 Vue 3 做一个待办应用" },
     });
     const form = screen.getByRole("textbox", { name: "描述你想构建的应用" }).closest("form");
     if (!form) throw new Error("project form not found");
@@ -56,8 +51,7 @@ describe("HomeHero stack selector", () => {
 
     await waitFor(() => {
       expect(postJson).toHaveBeenCalledWith("/api/projects", {
-        prompt: "做一个 Vue 待办应用",
-        stack: "vue",
+        prompt: "用 Vue 3 做一个待办应用",
       });
     });
     expect(router.push).toHaveBeenCalledWith("/projects/project-1");

@@ -8,7 +8,7 @@
 
 ## What Changes
 
-- 项目增加技术栈 `stack` 字段与创建时选择，支持 `react` 和 `vue`，默认 `react`；已有项目按 React 处理，创建后技术栈不可切换。
+- 项目增加技术栈 `stack` 字段；新建项目时从首条需求文本识别显式指定的 `react` / `vue`，未指定时默认 `react`，问答页面不展示技术栈选择控件；已有项目按 React 处理，创建后技术栈不可切换。
 - 新增 Vue 3 + Vite + TypeScript 固定工程脚手架，支持 `src/App.vue`、`src/main.ts`、`src/styles.css` 和 `src/**/*.vue` 组件。
 - 服务端按技术栈选择编译路径；Vue 项目使用官方 Vite + Vue 插件编译成内联 HTML，继续复用现有 iframe 沙箱、CSP、`window.atoms.storage` 运行时桥与不可变版本模型。
 - 校验、生成与复核提示词、Mock provider、项目状态和只读代码查看变为技术栈感知；Vue 项目只允许 Vue 和相对模块，默认代码文件为 `src/App.vue`。
@@ -30,5 +30,5 @@
 
 - 数据：新增 `projects.stack` 字段和迁移；`versions.files` / `versions.html` 结构不变，Vue 版本同样保存源文件与编译预览。
 - 运行时：生成流路由需要新增 Vue/Vite 编译依赖并纳入构建追踪；预览、CSP、存储桥、发布模型不变。
-- API / UI：项目创建请求、项目列表与项目状态增加 `stack`；Home 增加技术栈选择，项目页与代码查看显示当前技术栈。
+- API / UI：项目创建请求可选 `stack` 显式覆盖（Home 不发送），项目列表与项目状态返回 `stack`；问答页不展示技术栈选择，项目页与代码查看显示当前技术栈。
 - 测试与文档：新增 Vue 脚手架、校验、编译、mock、API/数据库与浏览器流程测试；React 现有回归必须保持通过。

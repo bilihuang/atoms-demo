@@ -4,7 +4,7 @@
 
 当前生成链路的技术栈是 React + Vite + TypeScript：脚手架、必填文件、导入白名单、服务端 esbuild 编译、提示词和代码查看都直接写死 React 约定。现有沙箱、CSP、`window.atoms.storage` 运行时桥、不可变版本与发布链路本身与技术栈无关。项目记录目前没有技术栈字段。
 
-本次范围仅新增 Vue 前端技术栈；用户已确认 Vue 与 React 一样保留预览、QA、版本历史、恢复和发布。技术栈在项目创建时选择，之后不可变；Node.js 后端、SSR/Nuxt、Vue Router/Pinia、其他框架及任意依赖不在本次范围。
+本次范围仅新增 Vue 前端技术栈；用户已确认 Vue 与 React 一样保留预览、QA、版本历史、恢复和发布。技术栈在新建项目时由首条需求文本识别（未指定默认 React），之后不可变；Node.js 后端、SSR/Nuxt、Vue Router/Pinia、其他框架及任意依赖不在本次范围。
 
 ## Goals / Non-Goals
 
@@ -25,9 +25,10 @@
 ### 1. 技术栈是项目级、创建时固定的元数据
 
 - 新增 `StackId = "react" | "vue"` 与 `projects.stack`（非空，默认 `react`，数据库约束只允许这两个值）；已有项目自动视为 React。
-- 项目创建 API 接受可选的 `stack`；缺失时默认 `react`，无效值在创建项目前拒绝。`ProjectState.project`、`ProjectListItem` 和核心 API 响应带 `stack`。
+- 项目创建 API 接受可选的 `stack` 作为显式覆盖；未提供时从首条需求文本推断，全部未指定时默认 `react`，无效值在创建项目前拒绝。`ProjectState.project`、`ProjectListItem` 和核心 API 响应带 `stack`。
 - 不把技术栈复制到版本行：项目创建后不可变，所有版本继承项目技术栈；迭代、重试、恢复和发布都不接受修改技术栈的参数。后续若需要跨栈转换，应作为单独 change 引入版本级或新项目迁移语义。
-- 需要在 UI 中显示技术栈：Home 创建区提供 React / Vue 选择（默认 React），项目页和项目列表显示当前技术栈标签。
+- 问答页不提供技术栈选择控件：Home 只提交需求文本。创建接口做确定性关键词识别：识别需求中显式提及的 React / Vue，并按简单否定（如“不要用 Vue”）和“改成 / 换成”指向语义处理；无法唯一判断或同时混合时默认 React。该识别只发生在新项目创建，后续迭代不重新推断、不切换技术栈。
+- API 仍接受可选的显式 `stack` 覆盖（供程序调用与测试）；Home 不发送。项目页和项目列表显示当前技术栈标签，但不提供切换入口。
 
 ### 2. 使用小型 Stack 描述符，不在业务流程中到处分支
 
@@ -84,7 +85,7 @@
 
 1. 增加向后兼容的 `projects.stack` 迁移（默认 `react` 并带值约束），先应用到测试库与 Neon。
 2. 部署带描述符、Vue 编译依赖与构建追踪的应用代码；旧项目和新项目默认仍为 React。
-3. 启用 Home 的 Vue 选择与 Vue 编译链路；用 mock 与真实 DeepSeek 跑通 Vue 预览、迭代、恢复、发布。
+3. 启用需求文本中的 Vue 识别与 Vue 编译链路；用 mock 与真实 DeepSeek 跑通 Vue 预览、迭代、恢复、发布。
 4. 冒烟通过后更新 README/DELIVERY 的技术栈说明。回滚时先关闭/回退新栈入口，数据列保留，不修改已有 React 版本。
 
 ## Open Questions

@@ -161,7 +161,7 @@ describe("project and version integration", () => {
     });
   });
 
-  it("creates Vue projects, defaults React, and rejects unsupported stacks", async () => {
+  it("infers the stack from the prompt, defaults React, keeps an explicit override, and rejects unsupported stacks", async () => {
     const workspaceId = await createWorkspace();
     vi.mocked(requireWorkspaceId).mockResolvedValue(workspaceId);
     const request = (body: Record<string, unknown>) =>
@@ -171,19 +171,40 @@ describe("project and version integration", () => {
         body: JSON.stringify(body),
       });
 
-    const vueResponse = await createProjectRoute(request({ prompt: "做一个 Vue 待办", stack: "vue" }));
-    expect(vueResponse.status).toBe(201);
-    const vueCreated = (await vueResponse.json()) as { projectId: string; runId: string };
-    const vueState = await getProjectState(vueCreated.projectId, workspaceId);
+    const inferredVueResponse = await createProjectRoute(
+      request({ prompt: "用 Vue 3 做一个待办" }),
+    );
+    expect(inferredVueResponse.status).toBe(201);
+    const inferredVue = (await inferredVueResponse.json()) as { projectId: string; runId: string };
+    const vueState = await getProjectState(inferredVue.projectId, workspaceId);
     expect(vueState?.project.stack).toBe("vue");
-    expect(vueState?.messages[0]?.content).toBe("做一个 Vue 待办");
+    expect(vueState?.messages[0]?.content).toBe("用 Vue 3 做一个待办");
     expect((await listProjects(workspaceId))[0]).toMatchObject({ stack: "vue" });
 
-    const reactResponse = await createProjectRoute(request({ prompt: "默认 React" }));
-    expect(reactResponse.status).toBe(201);
-    const reactCreated = (await reactResponse.json()) as { projectId: string };
-    expect((await getProjectState(reactCreated.projectId, workspaceId))?.project.stack).toBe(
+    const plainResponse = await createProjectRoute(request({ prompt: "做一个普通待办" }));
+    expect(plainResponse.status).toBe(201);
+    const plainCreated = (await plainResponse.json()) as { projectId: string };
+    expect((await getProjectState(plainCreated.projectId, workspaceId))?.project.stack).toBe(
       "react",
+    );
+
+    const inferredReactResponse = await createProjectRoute(
+      request({ prompt: "请用 React 做一个普通待办" }),
+    );
+    expect(inferredReactResponse.status).toBe(201);
+    const inferredReact = (await inferredReactResponse.json()) as { projectId: string };
+    expect((await getProjectState(inferredReact.projectId, workspaceId))?.project.stack).toBe(
+      "react",
+    );
+
+    // Explicit API overrides remain supported; the UI never sends one.
+    const explicitResponse = await createProjectRoute(
+      request({ prompt: "做一个普通待办", stack: "vue" }),
+    );
+    expect(explicitResponse.status).toBe(201);
+    const explicitCreated = (await explicitResponse.json()) as { projectId: string };
+    expect((await getProjectState(explicitCreated.projectId, workspaceId))?.project.stack).toBe(
+      "vue",
     );
 
     const before = await listProjects(workspaceId);

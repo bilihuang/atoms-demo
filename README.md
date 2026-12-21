@@ -135,7 +135,7 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 
 ### 4. 生成应用契约
 
-创建项目时在 Home 选择 React 或 Vue，技术栈保存为项目级 `stack`，创建后不可变；已有项目默认为 React。生成产物是完整的 Vite 工程：
+新建项目时不在问答界面展示技术栈选择控件；服务端从首条需求文本识别显式指定的 React / Vue，未指定时默认 React。技术栈保存为项目级 `stack`，创建后不可变；已有项目默认为 React。生成产物是完整的 Vite 工程：
 
 - **React**：固定脚手架提供 `package.json`、`index.html`、`vite.config.ts`、`tsconfig.json`、`src/main.tsx` 和运行时类型声明；模型生成 `src/App.tsx`、`src/styles.css` 及可选 `.tsx`/`.ts`/`.css`，默认导出 App。
 - **Vue**：固定脚手架提供 `package.json`、`index.html`、`vite.config.ts`、`tsconfig.json`、`src/main.ts`、`src/vite-env.d.ts` 和运行时类型声明；模型生成 `src/App.vue`、`src/styles.css` 及可选 `.vue`/`.ts`/`.css`。`src/App.vue` 必须包含 `<template>` 与 `<script setup lang="ts">`，`src/main.ts` 使用 `createApp(App).mount("#app")`。
@@ -231,10 +231,10 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 - [x] 桌面/移动预览切换、刷新、Console 错误/警告捕获、发布/更新发布、访客隔离
 - [x] 工作台导航：持久侧边栏、路由级加载骨架、项目预取和项目状态查询裁剪
 - [x] React + TypeScript 多文件工程生成：固定 Vite 脚手架、源文件解析/规则校验、esbuild 编译、版本与公开页兼容
-- [x] Vue 3 + TypeScript 多文件工程生成：项目创建时选择并持久化技术栈（默认 React、创建后不可变）、Vue SFC 脚手架与 `.vue` 校验、Vite 编译、Mock/真实 DeepSeek 的预览、QA、版本、恢复与发布
+- [x] Vue 3 + TypeScript 多文件工程生成：从首条需求文本识别技术栈（未指定默认 React、问答页不显示选择器、创建后不可变）、Vue SFC 脚手架与 `.vue` 校验、Vite 编译、Mock/真实 DeepSeek 的预览、QA、版本、恢复与发布
 - [x] QA 可解释性：实时与持久化的 neve 问题详情、运行失败卡、语义复核格式异常降级；棋盘/网格游戏的等高布局与无移动不生成校验
 - [x] P1-B（部分）：版本历史/切换、旧版本恢复为新快照、只读文件树代码查看（兼容旧 HTML 版本）
-- [x] 136 个测试（131 个单元/组件测试 + 5 个 API/数据库集成测试；24 个测试文件）
+- [x] 147 个测试（142 个单元/组件测试 + 5 个 API/数据库集成测试；25 个测试文件）
 - [x] GitHub Actions CI：迁移 + lint + typecheck + 单元/组件测试 + 集成测试 + 生产构建
 - [x] `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm test:integration`、`pnpm build` 通过
 - [x] 生产 `Dockerfile` + `.dockerignore`（standalone、非 root、容器健康检查）
@@ -407,7 +407,7 @@ TEST_DATABASE_URL='postgres://atoms:atoms@localhost:55432/atoms_test' pnpm test:
 
 CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类型检查、单元/组件测试、API/数据库集成测试和生产构建。测试流程见 `.github/workflows/ci.yml`。
 
-当前 131 个单元/组件测试（23 个文件）和 5 个 API/数据库集成测试（1 个文件），主要覆盖：
+当前 142 个单元/组件测试（24 个文件）和 5 个 API/数据库集成测试（1 个文件），主要覆盖：
 
 - 环境变量解析/mock 回退
 - CSP/runtime 组合；React 文件块解析、路径/依赖/安全/存储约束与 esbuild 编译
@@ -421,10 +421,10 @@ CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类
 - 版本历史对话框与带文件树的只读代码查看组件
 - QA 问题详情的活动卡/失败卡/版本卡展示、语义复核格式异常降级、运行 QA 的数据库持久化
 - 四列方形棋盘的等高轨道/方形格子确定性校验
-- 工作台加载骨架的 Home / 项目路径切换；Home 技术栈选择、Vue 代码树默认 `src/App.vue`、项目列表栈标签
+- 工作台加载骨架的 Home / 项目路径切换；需求文本技术栈推断（问答页不显示选择器）、Vue 代码树默认 `src/App.vue`、项目列表栈标签
 - 项目创建事务与工作区隔离
 - 版本读取/恢复 API（含源文件复制）、工作区鉴权、发布快照（真实 PostgreSQL）
-- 项目创建 API 的 stack 持久化、默认 React、非法值拒绝与旧项目兼容（真实 PostgreSQL）
+- 项目创建 API 的需求文本推断、默认 React、显式覆盖、非法值拒绝与旧项目兼容（真实 PostgreSQL）
 
 真实 DeepSeek Vue 本地验收（2026-12-21，本地 standalone 构建 + 本地数据库 + 真实 DeepSeek API）：
 
@@ -488,7 +488,7 @@ CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类
 - **真实 DeepSeek 已完成多次端到端冒烟（本地 + 线上，含单文件、React 多文件与 Vue SFC 版本）**：provider/编排另有假 fetch 与脚本化 provider 测试；复杂提示词的质量、耗时与失败率仍需更多回归。
 - **Vercel 函数时长**：真实 React 与 Vue 生成线上均约 24s；更复杂需求（多轮修复、长输出）可能接近或超过平台函数时长上限。Mock 模式没有该问题。
 - **悬挂运行**：平台超时或进程被杀导致流请求消失时，run 可能停留在 running；当前没有后台清理/自动恢复机制。通过 request signal 的取消与客户端中止已经覆盖正常路径。
-- **React/Vue 工程边界**：固定 React/TypeScript + Vite（esbuild）或 Vue 3/TypeScript + Vite（`@vitejs/plugin-vue`）两套脚手架；React 只允许 React 依赖，Vue 只允许 `vue` 或相对模块，均不支持任意 npm 包、真实后端、在线编辑、Vue Router/Pinia 或多页面路由生成。技术栈在项目创建时固定，不可切换；代码查看只读。
+- **React/Vue 工程边界**：固定 React/TypeScript + Vite（esbuild）或 Vue 3/TypeScript + Vite（`@vitejs/plugin-vue`）两套脚手架；React 只允许 React 依赖，Vue 只允许 `vue` 或相对模块，均不支持任意 npm 包、真实后端、在线编辑、Vue Router/Pinia 或多页面路由生成。新建项目时从首条需求文本识别技术栈（显式提及才用 Vue，否则默认 React），创建后固定不可切换；代码查看只读。
 - **预览体积与运行时依赖**：React 19 生产运行时压缩后约 230KB，随每个版本的编译 HTML 保存在版本记录中；运行流依赖 esbuild 与 React/ReactDOM 客户端文件。Vue 运行流依赖 Vite、`@vitejs/plugin-vue`、`vue`、`@vue/compiler-sfc` 及其他 Vue 编译器包（以及 rolldown/lightningcss 等 Vite 运行时依赖）。构建配置通过 `outputFileTracingIncludes` 将这些文件纳入路由追踪，Vercel 和 standalone/Docker 都需要保留。
 - **模型不确定性**：最多一次修复；如果规则/语义 QA 仍不通过，会明确失败并保留旧版本，不保存半成品。
 - **长输出截断**：复杂项目需要写入完整工程源文件。系统会读取模型流的 `finish_reason=length`（以及未闭合的文件代码围栏）并将其视为截断：自动修复时要求 william 重写更紧凑但完整的版本，最终仍失败会明确提示自动修复次数和截断原因，并保留旧版本。默认输出上限为 16000 tokens；可在部署环境用 `LLM_MAX_OUTPUT_TOKENS` 调整（当前配置上限 32000）。

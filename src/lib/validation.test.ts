@@ -21,8 +21,8 @@ describe("prompt validation", () => {
 describe("project stack validation", () => {
   const schema = createProjectSchema(20);
 
-  it("defaults to React when the stack is omitted", () => {
-    expect(schema.parse({ prompt: "做一个待办" }).stack).toBe("react");
+  it("leaves the stack unset when omitted so the API can infer it", () => {
+    expect(schema.parse({ prompt: "做一个待办" }).stack).toBeUndefined();
   });
 
   it("accepts Vue and rejects unsupported stacks", () => {
