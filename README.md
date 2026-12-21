@@ -457,9 +457,9 @@ CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类
 
 线上 Vue 工程验收记录（2026-12-21，Vercel + Neon + 真实 DeepSeek）：
 
-- Home 已显示 React / Vue 技术栈选择与「支持 React / Vue + TypeScript 工程」文案；项目状态与列表返回 `stack: "vue"`。
-- 新建输入「做一个简洁的 Vue 周计划待办应用，支持添加、完成、删除和按状态筛选，刷新后数据仍然保留，界面清爽、适合手机和桌面。」约 24.6 秒得到 Version 1，11 个项目文件，neve 规则/编译/语义复核通过（仅 2 条 nit）。
-- 线上 Chrome 中新增「线上验收 周计划待办」、标记完成并整页刷新，数据仍在；无角色 `alert`；代码查看显示 Vue 工程、11 个文件，默认打开 `src/App.vue`。
+- Home 问答区已移除技术栈选择控件，只显示「默认 React，可在描述中指定 Vue 3」提示。
+- 不带 `stack` 的请求「用 Vue 3 做一个简洁的阅读清单，支持添加、标记完成、删除和筛选，刷新后数据仍然保留。」自动推断为 `vue`，约 24.3 秒生成 Version 1，11 个项目文件，neve 规则/编译/语义复核通过；普通需求不带 stack 时项目保持 `react`。
+- 此前创建的「周计划待办」仍作为公开 Vue 样例；线上 Chrome 中新增「线上验收 周计划待办」、标记完成并整页刷新，数据仍在；代码查看显示 Vue 工程、11 个文件，默认打开 `src/App.vue`。
 - 发布 Version 1：<https://atoms-demo-mu.vercel.app/s/8eo5773hCGmyXBIN>（200，真实 Vue 应用可运行）。
 - 公开访客新增「公开访客 Vue 待办」并整页刷新后仍在；两个独立访客读取同一 KV key 互不可见。
 - Vercel 函数内完成 Vue SFC → Vite build → 内联 HTML；`outputFileTracingIncludes` 追踪的 Vue/Vite 编译器依赖生效。
