@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Plugin as VitePlugin } from "vite";
@@ -230,6 +230,9 @@ function vueImportGuard(sourceFiles: Set<string>): VitePlugin {
       const cleanImporter = importer.split("?")[0] ?? "";
       if (!sourceFiles.has(cleanImporter)) return null;
       if (isTrustedViteVirtualModule(source)) return null;
+      // plugin-vue injects absolute query imports for script/template/style
+      // blocks of a generated SFC. They point at an already-validated file.
+      if (sourceFiles.has(source.split("?")[0] ?? "")) return null;
       if (source.startsWith(".")) return null;
       if (source === "vue") return null;
       this.error(`仅允许导入 vue 或相对模块；不支持 ${source}`);
@@ -323,7 +326,9 @@ export async function compileProject({
   title,
   stack = "react",
 }: CompileProjectInput): Promise<CompileProjectResult> {
-  const workDir = await mkdtemp(path.join(tmpdir(), "atoms-project-"));
+  // Some systems expose /tmp or /var through a symlink. Bundle tools use the
+  // canonical path, so normalize once before building the source file set.
+  const workDir = await realpath(await mkdtemp(path.join(tmpdir(), "atoms-project-")));
   try {
     const sourceFiles = await writeProjectFiles(workDir, files);
     try {
