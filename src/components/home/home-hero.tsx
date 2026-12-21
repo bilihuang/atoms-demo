@@ -7,7 +7,8 @@ import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { TEAM_LIST } from "@/lib/agents/team";
 import { postJson } from "@/lib/client-api";
 import { EAGER_PROJECT_PREFETCH_COUNT } from "@/lib/navigation";
-import type { CreateProjectResponse, ProjectListItem } from "@/lib/types";
+import type { CreateProjectResponse, ProjectListItem, StackId } from "@/lib/types";
+import { FRONTEND_STACK_OPTIONS, getStackLabel } from "@/lib/stacks";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
 import { Button } from "@/components/ui/button";
 
@@ -27,6 +28,7 @@ export function HomeHero({ projects, maxPromptChars, mockMode }: HomeHeroProps) 
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [prompt, setPrompt] = useState("");
+  const [stack, setStack] = useState<StackId>("react");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,7 +43,10 @@ export function HomeHero({ projects, maxPromptChars, mockMode }: HomeHeroProps) 
 
     setPending(true);
     setError(null);
-    const result = await postJson<CreateProjectResponse>("/api/projects", { prompt: trimmed });
+    const result = await postJson<CreateProjectResponse>("/api/projects", {
+      prompt: trimmed,
+      stack,
+    });
     if (!result.ok) {
       setPending(false);
       setError(result.error);
@@ -143,6 +148,31 @@ export function HomeHero({ projects, maxPromptChars, mockMode }: HomeHeroProps) 
               aria-describedby="idea-hint"
               className="w-full resize-none bg-transparent px-1 pt-1 text-[15px] leading-7 text-paper placeholder:text-paper/55 focus:outline-none"
             />
+            <fieldset className="mt-1 flex flex-wrap items-center gap-2">
+              <legend className="sr-only">前端技术栈</legend>
+              <span className="text-[11px] text-paper/45" aria-hidden="true">
+                技术栈
+              </span>
+              <div className="flex items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.035] p-0.5">
+                {FRONTEND_STACK_OPTIONS.map((option) => (
+                  <label key={option.id} className="cursor-pointer">
+                    <input
+                      type="radio"
+                      name="stack"
+                      value={option.id}
+                      checked={stack === option.id}
+                      onChange={() => setStack(option.id)}
+                      disabled={pending}
+                      className="peer sr-only"
+                    />
+                    <span className="block rounded-full px-2.5 py-1 text-[11px] text-paper/55 transition-colors peer-checked:bg-paper/10 peer-checked:text-paper peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ember peer-disabled:opacity-50">
+                      {option.label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
             <div className="mt-2 flex items-center justify-between gap-3">
               <span id="idea-hint" className="text-[11px] text-paper/50">
                 Enter 开始 · Shift + Enter 换行
@@ -186,7 +216,7 @@ export function HomeHero({ projects, maxPromptChars, mockMode }: HomeHeroProps) 
           </div>
 
           <p className="mt-4 text-[11px] text-paper/55">
-            无需注册 · 匿名工作区 · 生成的是 React + TypeScript 工程
+            无需注册 · 匿名工作区 · 支持 React / Vue + TypeScript 工程
           </p>
         </div>
 
@@ -223,8 +253,13 @@ export function HomeHero({ projects, maxPromptChars, mockMode }: HomeHeroProps) 
                     <h3 className="line-clamp-2 text-[15px] font-medium leading-snug text-paper">
                       {project.name}
                     </h3>
-                    <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] text-paper/60">
-                      {project.currentVersionNumber ? `v${project.currentVersionNumber}` : "草稿"}
+                    <span className="flex shrink-0 items-center gap-1">
+                      <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] text-paper/60">
+                        {getStackLabel(project.stack)}
+                      </span>
+                      <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] text-paper/60">
+                        {project.currentVersionNumber ? `v${project.currentVersionNumber}` : "草稿"}
+                      </span>
                     </span>
                   </div>
                   <p className="mt-2 line-clamp-2 min-h-10 text-[12px] leading-relaxed text-paper/50">

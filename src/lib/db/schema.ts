@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  check,
   index,
   integer,
   jsonb,
@@ -12,7 +13,15 @@ import {
 } from "drizzle-orm/pg-core";
 import type { ProjectPlan } from "@/lib/agents/schemas";
 import type { AgentId } from "@/lib/agents/team";
-import type { MessageData, MessageKind, MessageRole, ProjectFiles, QaOutcome, RunStatus } from "@/lib/types";
+import type {
+  MessageData,
+  MessageKind,
+  MessageRole,
+  ProjectFiles,
+  QaOutcome,
+  RunStatus,
+  StackId,
+} from "@/lib/types";
 
 const createdAtColumn = () =>
   timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull();
@@ -38,11 +47,16 @@ export const projects = pgTable(
     summary: text("summary").notNull().default(""),
     brief: jsonb("brief").$type<ProjectPlan | null>(),
     type: text("type").notNull().default("web"),
+    // Frontend stack is chosen at project creation and is immutable afterwards.
+    stack: text("stack").$type<StackId>().notNull().default("react"),
     currentVersionId: uuid("current_version_id"),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),
   },
-  (table) => [index("projects_workspace_updated_idx").on(table.workspaceId, table.updatedAt)],
+  (table) => [
+    index("projects_workspace_updated_idx").on(table.workspaceId, table.updatedAt),
+    check("projects_stack_check", sql`${table.stack} in ('react', 'vue')`),
+  ],
 );
 
 /** 聊天消息；plan / version 卡的载荷保存在 data JSONB 中。 */

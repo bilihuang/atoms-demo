@@ -5,6 +5,7 @@ import type {
   QaIssue,
   QaOutcome,
   RunEvent,
+  StackId,
 } from "@/lib/types";
 import { compileProject, type CompileProjectResult } from "./project-compiler";
 import {
@@ -60,6 +61,7 @@ export interface PipelineHooks {
 
 export interface PipelineInput {
   userPrompt: string;
+  stack: StackId;
   brief: ProjectPlan | null;
   currentVersion: {
     number: number;
@@ -237,6 +239,7 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
       "plan",
       buildPlanMessages({
         userPrompt: input.userPrompt,
+        stack: input.stack,
         brief: input.brief,
         currentVersion: input.currentVersion
           ? { number: input.currentVersion.number, summary: input.currentVersion.summary }
@@ -274,6 +277,7 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
       async () => {
         const messages = buildBuildMessages({
           userPrompt: input.userPrompt,
+          stack: input.stack,
           plan: plan.plan,
           currentVersion: attempt === 1 ? input.currentVersion : null,
           repair: repair
@@ -327,10 +331,14 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
         emitProgress();
 
         const parsed = parseGeneratedFiles(streamed);
-        const prepared = prepareGeneratedFiles(parsed.files, {
-          maxChars: input.limits.maxProjectChars,
-          dataKeys: plan.plan.dataKeys,
-        });
+        const prepared = prepareGeneratedFiles(
+          parsed.files,
+          {
+            maxChars: input.limits.maxProjectChars,
+            dataKeys: plan.plan.dataKeys,
+          },
+          input.stack,
+        );
         const files = Object.keys(prepared.files).length > 0 ? prepared.files : null;
         return {
           output: streamed,
@@ -356,7 +364,8 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
 
         if (candidate.files && Object.keys(candidate.files).length > 0) {
           compiled = await compileProject({
-            files: mergeProjectFiles(candidate.files),
+            files: mergeProjectFiles(candidate.files, input.stack),
+            stack: input.stack,
             title: plan.plan.title ?? "Generated App",
           });
         }
@@ -373,8 +382,9 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
               "review",
               buildReviewMessages({
                 userPrompt: input.userPrompt,
+                stack: input.stack,
                 plan: plan.plan,
-                files: mergeProjectFiles(candidate.files),
+                files: mergeProjectFiles(candidate.files, input.stack),
               }),
               qaReviewSchema,
               "neve 的复核结果格式不符合要求",
@@ -442,7 +452,7 @@ export async function runAgentPipeline(input: PipelineInput): Promise<PipelineRe
   return {
     plan: plan.plan,
     planMessage: plan.message,
-    files: mergeProjectFiles(candidate.files),
+    files: mergeProjectFiles(candidate.files, input.stack),
     html: reviewed.html,
     qa: reviewed.qa,
   };

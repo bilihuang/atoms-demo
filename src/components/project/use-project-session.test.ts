@@ -97,6 +97,7 @@ function createInitialState(): ProjectState {
       name: "未命名应用",
       summary: "",
       brief: null,
+      stack: "react",
       currentVersionId: null,
       createdAt: now,
       updatedAt: now,

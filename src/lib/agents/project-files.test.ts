@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { StackId } from "@/lib/types";
 import {
   editableProjectFiles,
   formatProjectFiles,
@@ -29,8 +30,12 @@ const generated = {
 
 const options = { maxChars: 200_000, dataKeys: ["todos"] as const };
 
-function codesOf(rawFiles: Record<string, string>, opts = options): string[] {
-  return prepareGeneratedFiles(rawFiles, opts).issues.map((issue) => issue.code);
+function codesOf(
+  rawFiles: Record<string, string>,
+  opts = options,
+  stack: StackId = "react",
+): string[] {
+  return prepareGeneratedFiles(rawFiles, opts, stack).issues.map((issue) => issue.code);
 }
 
 describe("project file format", () => {
@@ -180,5 +185,124 @@ describe("project file contract", () => {
       "src/App.tsx": "export default function App() { return <main>Hi</main>; }",
     };
     expect(codesOf(noStorage)).toContain("missing-storage");
+  });
+});
+
+const vueApp = `<script setup lang="ts">
+import { ref } from "vue";
+
+const todos = ref<string[]>([]);
+void window.atoms.storage.get("todos").then((value) => {
+  if (Array.isArray(value)) todos.value = value.map(String);
+});
+</script>
+
+<template>
+  <main>{{ todos.length }}</main>
+</template>
+`;
+
+const vueGenerated = {
+  "src/App.vue": vueApp,
+  "src/components/Row.vue": `<template><span>Row</span></template>\n`,
+  "src/styles.css": "main { padding: 24px; }\n",
+};
+
+describe("Vue project contract", () => {
+  it("accepts a Vue SFC project and supplies fixed Vue scaffolding", () => {
+    const prepared = prepareGeneratedFiles(vueGenerated, options, "vue");
+    expect(prepared.issues).toEqual([]);
+    const merged = mergeProjectFiles(prepared.files, "vue");
+    expect(merged["package.json"]).toContain('"vue"');
+    expect(merged["package.json"]).toContain('"@vitejs/plugin-vue"');
+    expect(merged["index.html"]).toContain('<div id="app"></div>');
+    expect(merged["src/main.ts"]).toContain('createApp(App).mount("#app")');
+    expect(merged["src/vite.config.ts"]).toBeUndefined();
+    expect(merged["vite.config.ts"]).toContain("@vitejs/plugin-vue");
+    expect(Object.keys(editableProjectFiles(merged, "vue")).sort()).toEqual([
+      "src/App.vue",
+      "src/components/Row.vue",
+      "src/styles.css",
+    ]);
+  });
+
+  it("requires Vue App.vue, script setup TypeScript, and styles", () => {
+    expect(codesOf({ "src/styles.css": "main {}" }, options, "vue")).toContain("missing-app");
+    expect(codesOf({ "src/App.vue": vueApp }, options, "vue")).toContain("missing-styles");
+    expect(
+      codesOf(
+        {
+          "src/App.vue": "<template><main /></template>",
+          "src/styles.css": "main {}",
+        },
+        options,
+        "vue",
+      ),
+    ).toContain("invalid-vue-sfc");
+    expect(
+      codesOf(
+        {
+          "src/App.vue": '<script setup lang="ts">const x = 1;</script><template><main /></template>',
+          "src/styles.css": "main {}",
+        },
+        options,
+        "vue",
+      ),
+    ).not.toContain("invalid-vue-sfc");
+  });
+
+  it("rejects React files and unsafe imports for Vue validation", () => {
+    expect(codesOf({ ...vueGenerated, "src/App.tsx": appSource }, options, "vue")).toContain(
+      "unsupported-file",
+    );
+    expect(
+      codesOf(
+        {
+          ...vueGenerated,
+          "src/App.vue": vueApp.replace('import { ref } from "vue";', 'import React from "react";'),
+        },
+        options,
+        "vue",
+      ),
+    ).toContain("unsupported-import");
+  });
+
+  it("ignores generated Vue scaffold files", () => {
+    const prepared = prepareGeneratedFiles(
+      { ...vueGenerated, "package.json": "{}", "src/main.ts": "broken" },
+      options,
+      "vue",
+    );
+    expect(prepared.files["package.json"]).toBeUndefined();
+    expect(prepared.files["src/main.ts"]).toBeUndefined();
+    expect(
+      prepared.issues.find((issue) => issue.code === "scaffold-file-ignored")?.severity,
+    ).toBe("nit");
+  });
+
+  it("scans Vue templates and scripts for network and storage violations", () => {
+    const badVue = {
+      ...vueGenerated,
+      "src/App.vue": `<script setup lang="ts">const x = fetch("https://evil.test");</script>
+<template><main /></template>`,
+    };
+    const codes = codesOf(badVue, options, "vue");
+    expect(codes).toContain("network-api");
+    expect(codes).toContain("external-url");
+    expect(codes).toContain("missing-storage");
+
+    const local = {
+      ...vueGenerated,
+      "src/App.vue": vueApp.replace("window.atoms.storage", "localStorage"),
+    };
+    expect(codesOf(local, options, "vue")).toContain("browser-storage");
+  });
+
+  it("checks board geometry inside Vue scoped styles", () => {
+    const vueWithBadBoard = {
+      ...vueGenerated,
+      "src/App.vue": `${vueApp}<style scoped>.board { display: grid; grid-template-columns: repeat(4, 1fr); aspect-ratio: 1 / 1; } .cell { padding: 8px; }</style>`,
+    };
+    expect(codesOf(vueWithBadBoard, options, "vue")).toContain("board-row-geometry");
   });
 });

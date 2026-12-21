@@ -61,3 +61,86 @@ describe("compileProject", () => {
     expect(result.issues[0]?.severity).toBe("blocking");
   });
 });
+
+const vueFiles = {
+  "src/App.vue": `<script setup lang="ts">
+import { ref } from "vue";
+
+const count = ref(0);
+</script>
+
+<template>
+  <main class="vue-counter">
+    <h1>Vue preview</h1>
+    <button type="button" @click="count++">Count {{ count }}</button>
+  </main>
+</template>
+
+<style scoped>
+.vue-counter { padding: 24px; color: #123; }
+</style>
+`,
+  "src/styles.css": "body { margin: 0; }\n",
+};
+
+describe("compileProject for Vue", () => {
+  it("bundles a Vue SFC and scoped CSS into self-contained HTML", async () => {
+    const result = await compileProject({
+      files: mergeProjectFiles(vueFiles, "vue"),
+      title: "Vue 测试 <demo>",
+      stack: "vue",
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.preview.html).toContain('<div id="app"></div>');
+    expect(result.preview.html).toContain("<title>Vue 测试 &lt;demo&gt;</title>");
+    expect(result.preview.html).toContain("Vue preview");
+    expect(result.preview.html).toContain("vue-counter");
+    expect(result.preview.html).toContain("<style>");
+    expect(result.preview.cssBytes).toBeGreaterThan(0);
+    expect(result.preview.html).not.toContain('<script src=');
+    expect(result.preview.html).not.toContain("<link");
+  });
+
+  it("rejects imports beyond Vue", async () => {
+    const result = await compileProject({
+      files: mergeProjectFiles(
+        {
+          ...vueFiles,
+          "src/App.vue": `<script setup lang="ts">
+import x from "left-pad";
+</script>
+<template><main>{{ String(x) }}</main></template>`,
+        },
+        "vue",
+      ),
+      title: "Bad Vue imports",
+      stack: "vue",
+    });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.issues[0]?.title).toContain("Vue");
+    expect(result.issues[0]?.detail).toContain("left-pad");
+  });
+
+  it("reports Vue template syntax errors", async () => {
+    const result = await compileProject({
+      files: mergeProjectFiles(
+        {
+          ...vueFiles,
+          "src/App.vue": '<template><main><div></main></template>',
+        },
+        "vue",
+      ),
+      title: "Bad Vue template",
+      stack: "vue",
+    });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.issues[0]?.severity).toBe("blocking");
+    expect(result.issues[0]?.title).toContain("Vue");
+  });
+});

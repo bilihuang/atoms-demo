@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FRONTEND_STACK_IDS } from "@/lib/stacks";
 
 export function createPromptSchema(maxChars: number) {
   return z.object({
@@ -9,6 +10,15 @@ export function createPromptSchema(maxChars: number) {
       .trim()
       .min(1, "请输入你想构建的应用描述")
       .max(maxChars, `描述不能超过 ${maxChars} 个字符`),
+  });
+}
+
+export const frontendStackSchema = z.enum(FRONTEND_STACK_IDS);
+
+/** Release-blocking creation fields; existing prompt-only clients default to React. */
+export function createProjectSchema(maxChars: number) {
+  return createPromptSchema(maxChars).extend({
+    stack: frontendStackSchema.optional().default("react"),
   });
 }
 
