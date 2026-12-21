@@ -213,6 +213,14 @@ async function compileReactProject(
   };
 }
 
+function isTrustedViteVirtualModule(source: string): boolean {
+  // Rollup serializes the NUL prefix of virtual ids as "^@" in some paths.
+  const normalized = source.startsWith("^@") ? source.slice(2) : source;
+  if (!normalized.startsWith("\0") && !source.startsWith("^@")) return false;
+  const id = normalized.startsWith("\0") ? normalized.slice(1) : normalized;
+  return id.startsWith("plugin-vue:") || id.startsWith("vite/");
+}
+
 function vueImportGuard(sourceFiles: Set<string>): VitePlugin {
   return {
     name: "atoms-project-imports",
@@ -221,6 +229,7 @@ function vueImportGuard(sourceFiles: Set<string>): VitePlugin {
       if (!importer) return null;
       const cleanImporter = importer.split("?")[0] ?? "";
       if (!sourceFiles.has(cleanImporter)) return null;
+      if (isTrustedViteVirtualModule(source)) return null;
       if (source.startsWith(".")) return null;
       if (source === "vue") return null;
       this.error(`仅允许导入 vue 或相对模块；不支持 ${source}`);
