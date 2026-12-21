@@ -16,7 +16,6 @@ import type {
   ProjectListItem,
   ProjectState,
   PublicAppData,
-  StackId,
 } from "@/lib/types";
 import { toMessageView, toRunSummary, toVersionMeta } from "./views";
 import { assertRunQuota } from "./runs";
@@ -31,7 +30,6 @@ export async function listProjects(workspaceId: string): Promise<ProjectListItem
       id: projects.id,
       name: projects.name,
       summary: projects.summary,
-      stack: projects.stack,
       createdAt: projects.createdAt,
       updatedAt: projects.updatedAt,
       versionNumber: versions.number,
@@ -46,7 +44,6 @@ export async function listProjects(workspaceId: string): Promise<ProjectListItem
     id: row.id,
     name: row.name,
     summary: row.summary,
-    stack: row.stack,
     currentVersionNumber: row.versionNumber ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -75,7 +72,6 @@ export async function findProjectForWorkspace(
 export async function createProjectWithInitialRun(input: {
   workspaceId: string;
   prompt: string;
-  stack: StackId;
   config: AppConfig;
 }): Promise<CreateProjectResponse> {
   await ensureWorkspace(input.workspaceId);
@@ -86,7 +82,7 @@ export async function createProjectWithInitialRun(input: {
 
     const [project] = await tx
       .insert(projects)
-      .values({ workspaceId: input.workspaceId, stack: input.stack })
+      .values({ workspaceId: input.workspaceId })
       .returning({ id: projects.id });
 
     const [userMessage] = await tx
@@ -204,7 +200,6 @@ export async function getProjectState(
       name: project.name,
       summary: project.summary,
       brief: project.brief,
-      stack: project.stack,
       currentVersionId: project.currentVersionId,
       createdAt: project.createdAt.toISOString(),
       updatedAt: project.updatedAt.toISOString(),

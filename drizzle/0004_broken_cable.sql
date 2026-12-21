@@ -1,2 +1,0 @@
-ALTER TABLE "projects" ADD COLUMN "stack" text DEFAULT 'react' NOT NULL;--> statement-breakpoint
-ALTER TABLE "projects" ADD CONSTRAINT "projects_stack_check" CHECK ("projects"."stack" in ('react', 'vue'));

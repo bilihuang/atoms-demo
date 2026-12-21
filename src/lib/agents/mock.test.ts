@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { compileProject } from "./project-compiler";
 import { mergeProjectFiles, parseGeneratedFiles, prepareGeneratedFiles } from "./project-files";
 import { MOCK_PROJECT_SOURCE } from "./mock-app";
-import { VUE_MOCK_PROJECT_SOURCE } from "./vue-mock-app";
 import { createMockProvider } from "./mock";
 import { projectPlanSchema, qaReviewSchema } from "./schemas";
 
@@ -58,39 +57,6 @@ describe("mock provider", () => {
     if (compiled.ok) {
       expect(compiled.preview.html).toContain('<div id="root"></div>');
       expect(compiled.preview.html).toContain("window.atoms.storage");
-    }
-  });
-
-  it("streams a multi-file Vue project that passes validation and compiles", async () => {
-    const provider = createMockProvider("vue");
-    const text = await provider.streamText([], {
-      timeoutMs: 5000,
-      maxOutputTokens: 8000,
-    });
-    expect(text).toBe(VUE_MOCK_PROJECT_SOURCE);
-    expect(text).toContain("src/App.vue");
-
-    const parsed = parseGeneratedFiles(text);
-    expect(parsed.issues).toEqual([]);
-    const prepared = prepareGeneratedFiles(
-      parsed.files,
-      { maxChars: 200_000, dataKeys: ["todos"] },
-      "vue",
-    );
-    expect(prepared.issues).toEqual([]);
-    expect(prepared.files["src/App.vue"]).toBeDefined();
-    expect(prepared.files["src/components/TodoRow.vue"]).toBeDefined();
-
-    const compiled = await compileProject({
-      files: mergeProjectFiles(prepared.files, "vue"),
-      title: "Daylist Vue",
-      stack: "vue",
-    });
-    expect(compiled.ok).toBe(true);
-    if (compiled.ok) {
-      expect(compiled.preview.html).toContain('<div id="app"></div>');
-      expect(compiled.preview.html).toContain("window.atoms.storage");
-      expect(compiled.preview.html).toContain("Daylist");
     }
   });
 

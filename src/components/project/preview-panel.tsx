@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 import type { PreviewLogEntry } from "@/lib/preview-bridge";
-import type { StackId, VersionMeta, VersionView } from "@/lib/types";
+import type { VersionMeta, VersionView } from "@/lib/types";
 import { cn } from "@/lib/cn";
 import { CodeView } from "./code-view";
 import { PreviewFrame } from "./preview-frame";
@@ -24,7 +24,6 @@ interface PreviewPanelProps {
   versions: VersionMeta[];
   currentVersionId: string | null;
   projectId: string;
-  stack: StackId;
   onViewVersion: (versionId: string) => Promise<PromptOutcome>;
   onRestoreVersion: (versionId: string) => Promise<PromptOutcome>;
   className?: string;
@@ -82,7 +81,6 @@ export function PreviewPanel({
   versions,
   currentVersionId,
   projectId,
-  stack,
   onViewVersion,
   onRestoreVersion,
   className,
@@ -236,7 +234,6 @@ export function PreviewPanel({
               files={version.files}
               html={version.html}
               versionNumber={version.number}
-              stack={stack}
             />
           ) : (
             <div

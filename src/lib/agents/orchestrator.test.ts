@@ -3,7 +3,6 @@ import type { MessageView, RunEvent } from "@/lib/types";
 import type { JsonTask, LlmMessage, LlmProvider, ModelCallOptions, StreamCallOptions } from "./gateway";
 import { QaFailureError, runAgentPipeline, type PipelineHooks, type PipelineInput } from "./orchestrator";
 import { formatProjectFiles } from "./project-files";
-import { createMockProvider } from "./mock";
 import type { ProjectPlan } from "./schemas";
 
 const plan: ProjectPlan = {
@@ -30,37 +29,6 @@ export default function App() {
 
 const validOutput = formatProjectFiles({
   "src/App.tsx": validApp,
-  "src/styles.css": validStyles,
-});
-
-const validVueOutput = formatProjectFiles({
-  "src/App.vue": `<script setup lang="ts">
-import { ref } from "vue";
-
-const items = ref<string[]>([]);
-void window.atoms.storage.get("todos").then((value) => {
-  if (Array.isArray(value)) items.value = value.map(String);
-});
-</script>
-
-<template>
-  <main>{{ items.length }}<button type="button">添加</button></main>
-</template>
-`,
-  "src/styles.css": validStyles,
-});
-
-const brokenVueCompileOutput = formatProjectFiles({
-  "src/App.vue": `<script setup lang="ts">
-import { ref } from "vue";
-const items = ref<string[]>([]);
-void window.atoms.storage.get("todos");
-</script>
-
-<template>
-  <main><div></main>
-</template>
-`,
   "src/styles.css": validStyles,
 });
 
@@ -141,7 +109,6 @@ function createHarness(overrides: Partial<PipelineInput> & { provider: LlmProvid
   };
   const base: PipelineInput = {
     userPrompt: "做一个待办应用",
-    stack: "react",
     brief: null,
     currentVersion: null,
     semanticReview: true,
@@ -363,46 +330,6 @@ describe("runAgentPipeline", () => {
     expect(result.qa.verdict).toBe("pass");
     expect(result.qa.semanticChecked).toBe(false);
     expect(provider.jsonCalls).toEqual(["plan"]);
-  });
-
-  it("repairs a Vue compile failure once and requires a final review", async () => {
-    const provider = new ScriptedProvider({
-      plans: [plan],
-      codes: [brokenVueCompileOutput, validVueOutput],
-      reviews: [{ verdict: "pass", issues: [] }],
-    });
-    const { input, events } = createHarness({ provider, stack: "vue" });
-
-    const result = await runAgentPipeline(input);
-
-    expect(result.qa.repaired).toBe(true);
-    expect(result.qa.attempts).toBe(2);
-    expect(result.qa.verdict).toBe("pass");
-    expect(result.files["src/App.vue"]).toContain('<script setup lang="ts">');
-    expect(result.html).toContain('<div id="app"></div>');
-    expect(provider.streamCalls).toBe(2);
-    expect(provider.jsonCalls).toEqual(["plan", "review"]);
-    const qaEvents = events.filter((event) => event.type === "qa");
-    expect(qaEvents).toHaveLength(2);
-    expect(
-      qaEvents[0]?.type === "qa" &&
-        qaEvents[0].outcome.issues.some((issue) => issue.title === "Vue 工程编译失败"),
-    ).toBe(true);
-  });
-
-  it("runs a Vue project through validation, Vue compilation, and semantic review", async () => {
-    const provider = createMockProvider("vue");
-    const { input, events } = createHarness({ provider, stack: "vue" });
-
-    const result = await runAgentPipeline(input);
-    expect(result.qa.verdict).toBe("pass");
-    expect(result.files["src/App.vue"]).toContain('<script setup lang="ts">');
-    expect(result.files["src/components/TodoRow.vue"]).toBeDefined();
-    expect(result.files["src/App.tsx"]).toBeUndefined();
-    expect(result.html).toContain('<div id="app"></div>');
-    expect(result.html).toContain("window.atoms.storage");
-    expect(events.some((event) => event.type === "qa")).toBe(true);
-    expect(events.some((event) => event.type === "step" && event.agent === "neve")).toBe(true);
   });
 
   it("does not call the model when already cancelled", async () => {

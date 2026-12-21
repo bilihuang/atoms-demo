@@ -112,24 +112,9 @@ export const PREVIEW_RUNTIME_SOURCE = String.raw`
     });
   }
 
-  // Vue refs/reactive objects are Proxy instances, which structured clone
-  // cannot postMessage. The storage contract is JSON round-trip, so pass a
-  // JSON snapshot instead; plain React values are unchanged by this step.
-  function snapshotValue(value) {
-    try {
-      var json = JSON.stringify(value);
-      if (json === undefined) return value;
-      return JSON.parse(json);
-    } catch (error) {
-      return value;
-    }
-  }
-
   var storage = {
     get: function (key) { return request("get", { key: String(key) }); },
-    set: function (key, value) {
-      return request("set", { key: String(key), value: snapshotValue(value) });
-    },
+    set: function (key, value) { return request("set", { key: String(key), value: value }); },
     remove: function (key) { return request("remove", { key: String(key) }); },
     keys: function () { return request("keys", {}); }
   };

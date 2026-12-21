@@ -1,7 +1,6 @@
 import type { ProjectPlan } from "./agents/schemas";
 import type { AgentId } from "./agents/team";
 
-export type StackId = "react" | "vue";
 export type RunStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 export type MessageRole = "user" | "assistant";
 export type MessageKind = "text" | "plan" | "version";
@@ -89,7 +88,6 @@ export interface ProjectListItem {
   id: string;
   name: string;
   summary: string;
-  stack: StackId;
   currentVersionNumber: number | null;
   createdAt: string;
   updatedAt: string;
@@ -101,7 +99,6 @@ export interface ProjectState {
     name: string;
     summary: string;
     brief: ProjectPlan | null;
-    stack: StackId;
     currentVersionId: string | null;
     createdAt: string;
     updatedAt: string;

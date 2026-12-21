@@ -8,7 +8,6 @@ import { TEAM_LIST } from "@/lib/agents/team";
 import { postJson } from "@/lib/client-api";
 import { EAGER_PROJECT_PREFETCH_COUNT } from "@/lib/navigation";
 import type { CreateProjectResponse, ProjectListItem } from "@/lib/types";
-import { getStackLabel } from "@/lib/stacks";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
 import { Button } from "@/components/ui/button";
 
@@ -187,7 +186,7 @@ export function HomeHero({ projects, maxPromptChars, mockMode }: HomeHeroProps) 
           </div>
 
           <p className="mt-4 text-[11px] text-paper/55">
-            无需注册 · 匿名工作区 · 默认 React，可在描述中指定 Vue 3
+            无需注册 · 匿名工作区 · 生成的是 React + TypeScript 工程
           </p>
         </div>
 
@@ -224,13 +223,8 @@ export function HomeHero({ projects, maxPromptChars, mockMode }: HomeHeroProps) 
                     <h3 className="line-clamp-2 text-[15px] font-medium leading-snug text-paper">
                       {project.name}
                     </h3>
-                    <span className="flex shrink-0 items-center gap-1">
-                      <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] text-paper/60">
-                        {getStackLabel(project.stack)}
-                      </span>
-                      <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] text-paper/60">
-                        {project.currentVersionNumber ? `v${project.currentVersionNumber}` : "草稿"}
-                      </span>
+                    <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] text-paper/60">
+                      {project.currentVersionNumber ? `v${project.currentVersionNumber}` : "草稿"}
                     </span>
                   </div>
                   <p className="mt-2 line-clamp-2 min-h-10 text-[12px] leading-relaxed text-paper/50">

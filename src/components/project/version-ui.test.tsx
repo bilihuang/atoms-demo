@@ -71,7 +71,7 @@ describe("CodeView", () => {
       value: { writeText },
     });
     const html = "<!DOCTYPE html>\n<html><body>demo</body></html>";
-    render(<CodeView files={null} html={html} versionNumber={2} stack="react" />);
+    render(<CodeView files={null} html={html} versionNumber={2} />);
 
     expect(
       screen.getByRole("region", { name: "Version 2 的项目源代码（只读）" }),
@@ -95,14 +95,7 @@ describe("CodeView", () => {
       "src/components/Header.tsx": "export default function Header() { return <h1>Header</h1>; }",
       "src/styles.css": "main { color: red; }",
     };
-    render(
-      <CodeView
-        files={files}
-        html="<!doctype html><html></html>"
-        versionNumber={3}
-        stack="react"
-      />,
-    );
+    render(<CodeView files={files} html="<!doctype html><html></html>" versionNumber={3} />);
 
     expect(screen.getByText("React 工程")).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "工程文件" })).toBeTruthy();
@@ -116,29 +109,5 @@ describe("CodeView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "复制当前文件" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(files["src/components/Header.tsx"]));
-  });
-
-  it("shows a Vue file tree and defaults to App.vue", () => {
-    const files = {
-      "src/App.vue": '<script setup lang="ts"></script><template><main>App</main></template>',
-      "src/components/TodoRow.vue": "<template><li>Row</li></template>",
-      "src/styles.css": "main { color: red; }",
-    };
-    render(
-      <CodeView
-        files={files}
-        html="<!doctype html><html></html>"
-        versionNumber={4}
-        stack="vue"
-      />,
-    );
-
-    expect(screen.getByText("Vue 工程")).toBeTruthy();
-    expect(screen.getByText("src/App.vue")).toBeTruthy();
-    expect(screen.getByRole("region", { name: "源代码内容" }).textContent).toContain(
-      'script setup lang="ts"',
-    );
-    fireEvent.click(screen.getByRole("button", { name: "TodoRow.vue" }));
-    expect(screen.getByText("src/components/TodoRow.vue")).toBeTruthy();
   });
 });

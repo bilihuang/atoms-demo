@@ -93,8 +93,8 @@ export async function executeRun(input: ExecuteRunInput): Promise<void> {
   let hasPreviousVersion = false;
   try {
     const config = getConfig();
+    const provider = createLlmProvider(config);
     const context = await getRunContext({ workspaceId, runId });
-    const provider = createLlmProvider(config, context.project.stack);
     hasPreviousVersion = context.currentVersion !== null;
 
     if (signal.aborted) {
@@ -103,7 +103,6 @@ export async function executeRun(input: ExecuteRunInput): Promise<void> {
 
     const result = await runAgentPipeline({
       userPrompt: context.userPrompt,
-      stack: context.project.stack,
       brief: context.project.brief,
       currentVersion: context.currentVersion,
       provider,

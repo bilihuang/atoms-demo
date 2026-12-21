@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createProjectSchema, createPromptSchema, isSlug } from "./validation";
+import { createPromptSchema, isSlug } from "./validation";
 
 describe("prompt validation", () => {
   const schema = createPromptSchema(20);
@@ -15,19 +15,6 @@ describe("prompt validation", () => {
 
   it("rejects prompts over the configured limit", () => {
     expect(() => schema.parse({ prompt: "a".repeat(21) })).toThrow(/20/);
-  });
-});
-
-describe("project stack validation", () => {
-  const schema = createProjectSchema(20);
-
-  it("leaves the stack unset when omitted so the API can infer it", () => {
-    expect(schema.parse({ prompt: "做一个待办" }).stack).toBeUndefined();
-  });
-
-  it("accepts Vue and rejects unsupported stacks", () => {
-    expect(schema.parse({ prompt: "做一个待办", stack: "vue" }).stack).toBe("vue");
-    expect(() => schema.parse({ prompt: "做一个待办", stack: "svelte" })).toThrow();
   });
 });
 

@@ -14,7 +14,6 @@ describe("prompt builders", () => {
   it("includes the user request and context for a new project", () => {
     const messages = buildPlanMessages({
       userPrompt: "做一个待办应用",
-      stack: "react",
       brief: null,
       currentVersion: null,
     });
@@ -28,7 +27,6 @@ describe("prompt builders", () => {
   it("adds the existing brief and current version for iterations", () => {
     const messages = buildPlanMessages({
       userPrompt: "把主题改成暖色",
-      stack: "react",
       brief: plan,
       currentVersion: { number: 2, summary: "上一版说明" },
     });
@@ -40,7 +38,6 @@ describe("prompt builders", () => {
   it("gives william the full plan and the storage contract", () => {
     const messages = buildBuildMessages({
       userPrompt: "做一个待办应用",
-      stack: "react",
       plan,
       currentVersion: null,
     });
@@ -55,7 +52,6 @@ describe("prompt builders", () => {
   it("includes current source on iteration and the previous candidate on repair", () => {
     const iteration = buildBuildMessages({
       userPrompt: "加一个筛选",
-      stack: "react",
       plan,
       currentVersion: {
         number: 1,
@@ -72,7 +68,6 @@ describe("prompt builders", () => {
 
     const repair = buildBuildMessages({
       userPrompt: "加一个筛选",
-      stack: "react",
       plan,
       currentVersion: null,
       repair: {
@@ -94,7 +89,6 @@ describe("prompt builders", () => {
 
     const truncatedRepair = buildBuildMessages({
       userPrompt: "加一个筛选",
-      stack: "react",
       plan,
       currentVersion: null,
       repair: {
@@ -118,7 +112,6 @@ describe("prompt builders", () => {
   it("tells william to rebuild from a legacy HTML version when no React source exists", () => {
     const messages = buildBuildMessages({
       userPrompt: "加一个筛选",
-      stack: "react",
       plan,
       currentVersion: { number: 1, summary: "旧版", files: null },
     });
@@ -129,7 +122,6 @@ describe("prompt builders", () => {
   it("requires explicit game invariants in planning, building, and review", () => {
     const planMessages = buildPlanMessages({
       userPrompt: "做一个 2048 游戏",
-      stack: "react",
       brief: null,
       currentVersion: null,
     });
@@ -137,7 +129,6 @@ describe("prompt builders", () => {
 
     const buildMessages = buildBuildMessages({
       userPrompt: "做一个 2048 游戏",
-      stack: "react",
       plan,
       currentVersion: null,
     });
@@ -147,7 +138,6 @@ describe("prompt builders", () => {
 
     const reviewMessages = buildReviewMessages({
       userPrompt: "做一个 2048 游戏",
-      stack: "react",
       plan,
       files: {
         "src/App.tsx": "export default function App() { return null; }",
@@ -158,45 +148,9 @@ describe("prompt builders", () => {
     expect(reviewMessages[0].content).toContain("grid-template-rows");
   });
 
-  it("gives Vue projects Vue-specific prompts and guardrails", () => {
-    const planMessages = buildPlanMessages({
-      userPrompt: "做一个 Vue 待办应用",
-      stack: "vue",
-      brief: null,
-      currentVersion: null,
-    });
-    expect(planMessages[0].content).toContain("Vue 3 + TypeScript");
-    expect(planMessages[0].content).toContain("Only Vue is available");
-
-    const buildMessages = buildBuildMessages({
-      userPrompt: "做一个 Vue 待办应用",
-      stack: "vue",
-      plan,
-      currentVersion: null,
-    });
-    expect(buildMessages[0].content).toContain("src/App.vue");
-    expect(buildMessages[0].content).toContain('<script setup lang="ts">');
-    expect(buildMessages[0].content).toContain('Use only imports from "vue"');
-    expect(buildMessages[0].content).toContain("Vue 3 + TypeScript");
-
-    const reviewMessages = buildReviewMessages({
-      userPrompt: "做一个 Vue 待办应用",
-      stack: "vue",
-      plan,
-      files: {
-        "src/App.vue": '<script setup lang="ts"></script><template><main /></template>',
-        "src/styles.css": "main { color: red; }",
-      },
-    });
-    expect(reviewMessages[0].content).toContain("Vue component checks");
-    expect(reviewMessages[0].content).toContain("src/App.vue");
-    expect(reviewMessages[1].content).toContain("Candidate Vue source files");
-  });
-
   it("asks neve to judge against the acceptance criteria and sandbox", () => {
     const messages = buildReviewMessages({
       userPrompt: "做一个待办应用",
-      stack: "react",
       plan,
       files: {
         "src/App.tsx": "export default function App() { return <main>demo</main>; }",

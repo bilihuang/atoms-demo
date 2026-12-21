@@ -9,7 +9,6 @@ import type { ProjectListItem } from "@/lib/types";
 import { EAGER_PROJECT_PREFETCH_COUNT } from "@/lib/navigation";
 import { TEAM_LIST } from "@/lib/agents/team";
 import { cn } from "@/lib/cn";
-import { getStackLabel } from "@/lib/stacks";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
 import { BrandMark } from "@/components/ui/brand-mark";
 
@@ -71,8 +70,8 @@ function SidebarProjectLink({
         <span className="block truncate text-[13px] leading-5">{project.name}</span>
         <span className="mt-0.5 block text-[11px] text-paper/50">
           {project.currentVersionNumber
-            ? `v${project.currentVersionNumber} · ${getStackLabel(project.stack)}`
-            : `等待第一次生成 · ${getStackLabel(project.stack)}`}
+            ? `v${project.currentVersionNumber}`
+            : "等待第一次生成"}
         </span>
       </span>
     </Link>

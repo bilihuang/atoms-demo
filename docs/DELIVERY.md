@@ -1,14 +1,13 @@
 # Atoms Demo 交付说明
 
-> 非官方 Atoms 风格演示：把一句中文需求交给 bili、william、neve 三个智能体角色，产出一个可运行、可保存数据、可迭代、可发布成公开链接的 React 或 Vue + TypeScript Web 应用。
+> 非官方 Atoms 风格演示：把一句中文需求交给 bili、william、neve 三个智能体角色，产出一个可运行、可保存数据、可迭代、可发布成公开链接的 React + TypeScript Web 应用。
 
 - 在线 Demo：<https://atoms-demo-mu.vercel.app>
 - 公开样例（React 工程）：<https://atoms-demo-mu.vercel.app/s/uBXt5T1vA1PewC5J>
-- 公开样例（Vue 3 工程）：<https://atoms-demo-mu.vercel.app/s/8eo5773hCGmyXBIN>
 - 代码仓库：<https://github.com/bilihuang/atoms-demo>
 - 运行、部署和接口细节见 [README](../README.md)；系统约束见 [主 specs](../openspec/specs/)。
 
-**一句话结论：** 核心主链路已经完成并在线上可演示；它是一个有说服力的 React/Vue 多文件 AI 应用 Demo，但还不是完整的商业产品。
+**一句话结论：** 核心主链路已经完成并在线上可演示；它是一个有说服力的 React 多文件 AI 应用 Demo，但还不是完整的商业产品。
 
 ## 1. 实现思路与关键取舍
 
@@ -16,10 +15,10 @@
 
 系统围绕“把不确定的模型生成，放进可验证、可回溯的受控闭环”设计：
 
-- **固定三角色团队**：bili 拆解需求和验收点，william 流式生成并修复 React 或 Vue 源文件；服务端用 esbuild（React）或 Vite + 官方 Vue 插件（Vue）编译成沙箱预览，neve 负责规则检查、编译检查和轻量语义复核。
-- **生成与验收分离**：结构化规划 → 流式生成完整工程源文件 → 规则/路径/依赖校验 → esbuild 或 Vite + Vue 插件编译 → 可选语义复核 → 最多一轮修复 → 最终 neve 通过后才保存版本。失败和取消不产生半成品版本。
+- **固定三角色团队**：bili 拆解需求和验收点，william 流式生成并修复 React 源文件，服务端用 esbuild 编译成沙箱预览，neve 负责规则检查、编译检查和轻量语义复核。
+- **生成与验收分离**：结构化规划 → 流式生成完整 React 源文件 → 规则/路径/依赖校验 → esbuild 编译 → 可选语义复核 → 最多一轮修复 → 最终 neve 通过后才保存版本。失败和取消不产生半成品版本。
 - **不可变版本**：每次成功迭代生成完整快照；查看历史版本不改变当前版本；恢复旧版本会创建一个新的当前版本，历史保持线性。
-- **沙箱化运行**：React/Vue 源文件先被编译成自包含预览 HTML，再只进入受限 iframe，叠加 CSP 和注入 runtime；生成应用通过 `window.atoms.storage` 经 `postMessage` 访问服务端 KV，预览数据与公开访客数据严格隔离。
+- **沙箱化运行**：React 源文件先被编译成自包含预览 HTML，再只进入受限 iframe，叠加 CSP 和注入 runtime；生成应用通过 `window.atoms.storage` 经 `postMessage` 访问服务端 KV，预览数据与公开访客数据严格隔离。
 - **匿名优先**：首次访问由 HttpOnly cookie 分配工作区，无需注册即可开始；项目、消息、版本、应用数据全部持久化。
 - **发布为快照**：发布固定当前版本的公开链接；后续迭代不自动改变公开页，必须显式重新发布。
 - **导航体验**：Home 和项目页共享持久化工作区布局，路由切换显示匹配骨架，最近项目与 Home 链接做有上限的预取，避免动态路由的等待停顿。
@@ -29,7 +28,6 @@
 | 选择 | 原因 | 代价 |
 | --- | --- | --- |
 | React + Vite 多文件工程，服务端 esbuild 编译 | 有真实的工程结构、React 组件边界和文件树；仍保持固定脚手架、离线沙箱、不可变版本和公开分享 | 固定 React/TypeScript 技术栈，仅支持 React 与相对模块，不支持任意 npm/真实后端；编译预览约 230KB，需要随路由追踪 esbuild 和 React 客户端资源 |
-| Vue 3 SFC + Vite + TypeScript，服务端 `@vitejs/plugin-vue` 编译 | 同一套预览/QA/版本/发布流程覆盖另一类主流前端技术栈，保留 SFC 组件边界和 Vite 工程文件树 | 固定 Vue 3 技术栈，仅支持 `vue` 与相对模块，不支持 Vue Router/Pinia 等额外依赖；需要追踪 Vite、Vue 编译器及其运行时依赖；技术栈创建后不可切换 |
 | 自研 TypeScript 编排，而不是 Agent 框架 | 流程短、事件透明、可测试、依赖少；取消、修复、落库时机完全可控 | 没有现成的观测、记忆、工具生态 |
 | 匿名工作区，而不是先做登录 | 打开即有体验，适合 Demo 和快速验证 | cookie 是 bearer 能力，换设备/清 cookie 无法恢复；不适合敏感数据 |
 | 规则 QA 为主，语义复核可关闭 | 规则确定性高、成本低；语义复核补足验收点检查 | 语义复核增加时延；仍不能替代人工判断 |
@@ -47,18 +45,17 @@
 - 发布/更新发布、稳定公开链接、公开页数据隔离。
 - QA 失败可解释性：实时问题清单、失败后 QA 详情持久化与刷新保留、语义复核格式异常降级；自动修复上限仍为 1 轮。
 - React + TypeScript 多文件工程生成、固定 Vite 脚手架、源文件解析/验证、esbuild 编译与版本快照；线上真实 DeepSeek 生成、预览交互/持久化、发布与公开访客隔离已验证。
-- Vue 3 + TypeScript 多文件工程生成：从首条需求文本识别技术栈（未指定默认 React、问答页不显示选择器、创建后不可变）、`projects.stack`、Vue SFC 脚手架、`.vue` 校验、Vite 编译、预览/QA/版本/恢复/发布；Mock 与真实 DeepSeek 本地验收通过，浏览器新增/完成待办后刷新持久化。Vercel + Neon 线上真实 DeepSeek 生成（24.6 秒，11 文件）、Vue 代码查看和公开访客持久化/隔离已验证。
 - 版本历史、历史预览、恢复为新快照、只读文件树代码查看（旧版本兼容单个 `index.html`）。
 - 持久侧边栏、路由级加载骨架、Home/最近项目预取和导航查询裁剪。
 - GitHub Actions CI：PostgreSQL 16 service + 迁移 + lint + typecheck + 单元/组件测试 + API/数据库集成测试 + 生产构建。
 - 生产 Dockerfile（Next.js standalone、非 root、健康检查）、自托管说明。
-- OpenSpec：历史 change 已归档，现有 specs 已同步；`add-vue-stack-support` 已实现（18/18 tasks）并通过 `openspec validate --strict`，主 specs 同步与归档待审阅后执行。
-- 自动化验证：142 个单元/组件测试（24 个测试文件）+ 5 个 API/数据库集成测试；lint、typecheck、test、integration、build 全部通过。
+- OpenSpec：现有 specs 已同步；`build-atoms-demo`、`add-version-history-and-code-view` 和 `add-react-project-generation` 均已完成并归档；`openspec validate --all --strict` 通过。
+- 自动化验证：111 个单元/组件测试（21 个测试文件）+ 3 个 API/数据库集成测试；lint、typecheck、test、integration、build 全部通过。
 
 ### 明确没做或暂缓
 
 - **P1-B 其余项**：Console 错误一键交给 AI 修复、生成应用数据面板、可选的 Playwright CI 浏览器冒烟。
-- **P2**：登录与跨设备恢复、多人协作、任意 npm 依赖/真实后端生成、队列与断线续生成。当前 React/Vue 多文件工程已纳入 P0/P1 范围。
+- **P2**：登录与跨设备恢复、多人协作、任意 npm 依赖/真实后端生成、队列与断线续生成。当前 React + TypeScript 多文件工程已纳入 P0/P1 范围。
 - **自托管生产化**：Caddy/反向代理、TLS、自动备份/观测、容器内自动迁移尚未编排。
 - **测试深度**：API/数据库集成测试已覆盖项目创建、版本读取/恢复和发布快照；配额、流式路由等仍有更多集成测试空间。
 
@@ -83,7 +80,7 @@
    - 原因：这是从“一次 Demo”走向“真实留存”的最大限制；但账号会带来隐私、安全和权限边界，建议放在可靠性和体验闭环之后。
 
 4. **扩大生成范围（需求验证后再投入）**
-   - 在现有 React/Vue + Vite 工程之上增加工程导出/下载、更多依赖白名单、更多框架和真实后端。
+   - 在现有 React + Vite 工程之上增加工程导出/下载、更多依赖白名单、Vue/Next 等框架和真实后端。
    - 工程导出需要处理依赖锁文件与安全审计；后端生成需要重新定义沙箱、构建/运行环境、版本快照和发布链路，成本明显高于当前离线多文件工程。
 
 5. **自托管生产化（有明确部署渠道再做）**

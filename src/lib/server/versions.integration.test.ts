@@ -11,7 +11,6 @@ import { publishProject } from "@/lib/server/publications";
 import { finishRun } from "@/lib/server/runs";
 import { requireWorkspaceId } from "@/lib/server/workspace";
 import { GET as getVersionRoute } from "@/app/api/projects/[id]/versions/[versionId]/route";
-import { POST as createProjectRoute } from "@/app/api/projects/route";
 import { POST as restoreVersionRoute } from "@/app/api/projects/[id]/versions/[versionId]/restore/route";
 
 vi.mock("@/lib/server/workspace", async (importOriginal) => {
@@ -142,7 +141,6 @@ describe("project and version integration", () => {
     const created = await createProjectWithInitialRun({
       workspaceId,
       prompt: "做一个集成测试待办应用",
-      stack: "react",
       config,
     });
     const state = await getProjectState(created.projectId, workspaceId);
@@ -157,75 +155,7 @@ describe("project and version integration", () => {
     expect(listed[0]).toMatchObject({
       id: created.projectId,
       currentVersionNumber: null,
-      stack: "react",
     });
-  });
-
-  it("infers the stack from the prompt, defaults React, keeps an explicit override, and rejects unsupported stacks", async () => {
-    const workspaceId = await createWorkspace();
-    vi.mocked(requireWorkspaceId).mockResolvedValue(workspaceId);
-    const request = (body: Record<string, unknown>) =>
-      new Request("http://integration.test/api/projects", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      });
-
-    const inferredVueResponse = await createProjectRoute(
-      request({ prompt: "用 Vue 3 做一个待办" }),
-    );
-    expect(inferredVueResponse.status).toBe(201);
-    const inferredVue = (await inferredVueResponse.json()) as { projectId: string; runId: string };
-    const vueState = await getProjectState(inferredVue.projectId, workspaceId);
-    expect(vueState?.project.stack).toBe("vue");
-    expect(vueState?.messages[0]?.content).toBe("用 Vue 3 做一个待办");
-    expect((await listProjects(workspaceId))[0]).toMatchObject({ stack: "vue" });
-
-    const plainResponse = await createProjectRoute(request({ prompt: "做一个普通待办" }));
-    expect(plainResponse.status).toBe(201);
-    const plainCreated = (await plainResponse.json()) as { projectId: string };
-    expect((await getProjectState(plainCreated.projectId, workspaceId))?.project.stack).toBe(
-      "react",
-    );
-
-    const inferredReactResponse = await createProjectRoute(
-      request({ prompt: "请用 React 做一个普通待办" }),
-    );
-    expect(inferredReactResponse.status).toBe(201);
-    const inferredReact = (await inferredReactResponse.json()) as { projectId: string };
-    expect((await getProjectState(inferredReact.projectId, workspaceId))?.project.stack).toBe(
-      "react",
-    );
-
-    // Explicit API overrides remain supported; the UI never sends one.
-    const explicitResponse = await createProjectRoute(
-      request({ prompt: "做一个普通待办", stack: "vue" }),
-    );
-    expect(explicitResponse.status).toBe(201);
-    const explicitCreated = (await explicitResponse.json()) as { projectId: string };
-    expect((await getProjectState(explicitCreated.projectId, workspaceId))?.project.stack).toBe(
-      "vue",
-    );
-
-    const before = await listProjects(workspaceId);
-    const invalidResponse = await createProjectRoute(request({ prompt: "不支持的栈", stack: "svelte" }));
-    expect(invalidResponse.status).toBe(400);
-    expect(await listProjects(workspaceId)).toHaveLength(before.length);
-  });
-
-  it("treats projects created before the stack column as React", async () => {
-    const workspaceId = await createWorkspace();
-    const [legacy] = await getDb()
-      .insert(projects)
-      .values({ workspaceId, name: "旧项目" })
-      .returning();
-    if (!legacy) throw new Error("failed to create legacy project fixture");
-    expect(legacy.stack).toBe("react");
-    const state = await getProjectState(legacy.id, workspaceId);
-    expect(state?.project.stack).toBe("react");
-    expect((await listProjects(workspaceId)).find((item) => item.id === legacy.id)?.stack).toBe(
-      "react",
-    );
   });
 
   it("returns the persisted QA issues of the latest failed run", async () => {
@@ -237,7 +167,6 @@ describe("project and version integration", () => {
     const created = await createProjectWithInitialRun({
       workspaceId,
       prompt: "做一个带棋盘的集成测试应用",
-      stack: "react",
       config,
     });
     const failureQa: QaOutcome = {

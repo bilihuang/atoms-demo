@@ -2,8 +2,7 @@
 
 import { Check, ChevronRight, Code, Copy, FileText, Folder } from "lucide-react";
 import { useMemo, useState } from "react";
-import type { ProjectFiles, StackId } from "@/lib/types";
-import { getStackDefaultCodeFile, getStackProjectLabel } from "@/lib/stacks";
+import type { ProjectFiles } from "@/lib/types";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { buildFileTree, type FileTreeNode } from "./file-tree";
@@ -14,12 +13,10 @@ interface CodeViewProps {
   files: ProjectFiles | null;
   html: string;
   versionNumber: number;
-  stack: StackId;
 }
 
-function defaultFile(files: ProjectFiles, stack: StackId): string | null {
-  const preferred = getStackDefaultCodeFile(stack);
-  if (files[preferred] !== undefined) return preferred;
+function defaultFile(files: ProjectFiles): string | null {
+  if (files["src/App.tsx"] !== undefined) return "src/App.tsx";
   if (files[LEGACY_FILE] !== undefined) return LEGACY_FILE;
   return Object.keys(files).sort()[0] ?? null;
 }
@@ -83,11 +80,11 @@ function FileTree({
 }
 
 /**
- * Read-only source browser for one version. Framework versions show the full
+ * Read-only source browser for one version. React versions show the full
  * project file tree; legacy HTML versions show a single index.html source.
  * Source is rendered only as text and never inserted into the host DOM.
  */
-export function CodeView({ files, html, versionNumber, stack }: CodeViewProps) {
+export function CodeView({ files, html, versionNumber }: CodeViewProps) {
   const projectFiles = useMemo<ProjectFiles>(() => {
     if (files && Object.keys(files).length > 0) return files;
     return html ? { [LEGACY_FILE]: html } : {};
@@ -96,11 +93,11 @@ export function CodeView({ files, html, versionNumber, stack }: CodeViewProps) {
   const tree = useMemo(() => buildFileTree(Object.keys(projectFiles)), [projectFiles]);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<{ path: string; status: "copied" | "failed" } | null>(null);
-  const fallbackPath = defaultFile(projectFiles, stack);
+  const fallbackPath = defaultFile(projectFiles);
   const activePath =
     selectedPath && projectFiles[selectedPath] !== undefined ? selectedPath : fallbackPath;
   const activeContent = activePath ? projectFiles[activePath] ?? "" : "";
-  const hasProjectFiles = files !== null && Object.keys(files).length > 0;
+  const isReactProject = files !== null && files["src/App.tsx"] !== undefined;
   const fileCount = Object.keys(projectFiles).length;
   const copyStatus = copyState?.path === activePath ? copyState.status : "idle";
   const lines = activeContent.split("\n");
@@ -125,7 +122,7 @@ export function CodeView({ files, html, versionNumber, stack }: CodeViewProps) {
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Code className="h-3.5 w-3.5 text-ink-soft" aria-hidden="true" />
           <span className="text-xs font-medium text-ink">
-            {hasProjectFiles ? getStackProjectLabel(stack) : "HTML 文件"}
+            {isReactProject ? "React 工程" : "HTML 文件"}
           </span>
           <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-[10px] text-muted">
             只读

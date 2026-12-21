@@ -4,7 +4,6 @@ import { MessageSquare, Monitor } from "lucide-react";
 import { useState } from "react";
 import type { ProjectState } from "@/lib/types";
 import { cn } from "@/lib/cn";
-import { getStackLabel } from "@/lib/stacks";
 import { ChatPanel } from "./chat-panel";
 import { PreviewPanel } from "./preview-panel";
 import { PublishControls } from "./publish-controls";
@@ -32,9 +31,6 @@ export function ProjectWorkspace({
             <span>Project</span>
             <span className="h-1 w-1 rounded-full bg-line-strong" aria-hidden="true" />
             <span>{session.currentVersion ? "持续迭代中" : "等待第一次生成"}</span>
-            <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-[10px] font-normal tracking-normal text-muted">
-              {getStackLabel(session.project.stack)}
-            </span>
             {mockMode ? (
               <span className="rounded-full bg-honey-soft px-2 py-0.5 text-[10px] font-normal tracking-normal text-honey-deep">
                 Mock 模型
@@ -136,7 +132,6 @@ export function ProjectWorkspace({
           versions={session.versions}
           currentVersionId={session.currentVersion?.id ?? null}
           projectId={session.project.id}
-          stack={session.project.stack}
           onViewVersion={session.viewVersion}
           onRestoreVersion={session.restoreVersion}
           className={cn(

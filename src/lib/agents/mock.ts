@@ -1,9 +1,7 @@
 import type { ProjectPlan, QaReview } from "./schemas";
 import type { JsonTask, LlmMessage, LlmProvider, ModelCallOptions, StreamCallOptions } from "./gateway";
 import { LlmError } from "./gateway";
-import type { StackId } from "@/lib/types";
 import { MOCK_PROJECT_SOURCE } from "./mock-app";
-import { VUE_MOCK_PROJECT_SOURCE } from "./vue-mock-app";
 
 const MOCK_PLAN: ProjectPlan = {
   title: "Daylist · 今日待办",
@@ -51,22 +49,21 @@ function mockJson(task: JsonTask, _messages: LlmMessage[], _options: ModelCallOp
 }
 
 async function mockStream(
-  source: string,
   _messages: LlmMessage[],
   options: StreamCallOptions,
 ): Promise<string> {
   void _messages;
-  const chunkSize = Math.max(180, Math.ceil(source.length / 14));
-  for (let index = 0; index < source.length; index += chunkSize) {
+  const chunkSize = Math.max(180, Math.ceil(MOCK_PROJECT_SOURCE.length / 14));
+  for (let index = 0; index < MOCK_PROJECT_SOURCE.length; index += chunkSize) {
     if (options.signal?.aborted) {
       throw new LlmError("生成已取消", { code: "aborted", retryable: false });
     }
-    const chunk = source.slice(index, index + chunkSize);
+    const chunk = MOCK_PROJECT_SOURCE.slice(index, index + chunkSize);
     options.onDelta?.(chunk);
     await wait(24, options.signal);
   }
   options.onFinish?.({ finishReason: "stop" });
-  return source;
+  return MOCK_PROJECT_SOURCE;
 }
 
 /**
@@ -74,11 +71,10 @@ async function mockStream(
  * demos/tests. The UI labels this mode explicitly so it is never mistaken for
  * real model output.
  */
-export function createMockProvider(stack: StackId = "react"): LlmProvider {
-  const source = stack === "vue" ? VUE_MOCK_PROJECT_SOURCE : MOCK_PROJECT_SOURCE;
+export function createMockProvider(): LlmProvider {
   return {
     mode: "mock",
     generateJson: mockJson,
-    streamText: (messages, options) => mockStream(source, messages, options),
+    streamText: mockStream,
   };
 }
