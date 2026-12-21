@@ -4,6 +4,7 @@
 
 - 在线 Demo：<https://atoms-demo-mu.vercel.app>
 - 公开样例（React 工程）：<https://atoms-demo-mu.vercel.app/s/uBXt5T1vA1PewC5J>
+- 公开样例（Vue 3 工程）：<https://atoms-demo-mu.vercel.app/s/8eo5773hCGmyXBIN>
 - 代码仓库：<https://github.com/bilihuang/atoms-demo>
 - 运行、部署和接口细节见 [README](../README.md)；系统约束见 [主 specs](../openspec/specs/)。
 
@@ -46,12 +47,12 @@
 - 发布/更新发布、稳定公开链接、公开页数据隔离。
 - QA 失败可解释性：实时问题清单、失败后 QA 详情持久化与刷新保留、语义复核格式异常降级；自动修复上限仍为 1 轮。
 - React + TypeScript 多文件工程生成、固定 Vite 脚手架、源文件解析/验证、esbuild 编译与版本快照；线上真实 DeepSeek 生成、预览交互/持久化、发布与公开访客隔离已验证。
-- Vue 3 + TypeScript 多文件工程生成：Home 技术栈选择、`projects.stack`（默认 react、创建后不可变）、Vue SFC 脚手架、`.vue` 校验、Vite 编译、预览/QA/版本/恢复/发布；Mock 与真实 DeepSeek 本地验收通过，浏览器新增/完成待办后刷新持久化。
+- Vue 3 + TypeScript 多文件工程生成：Home 技术栈选择、`projects.stack`（默认 react、创建后不可变）、Vue SFC 脚手架、`.vue` 校验、Vite 编译、预览/QA/版本/恢复/发布；Mock 与真实 DeepSeek 本地验收通过，浏览器新增/完成待办后刷新持久化。Vercel + Neon 线上真实 DeepSeek 生成（24.6 秒，11 文件）、Vue 代码查看和公开访客持久化/隔离已验证。
 - 版本历史、历史预览、恢复为新快照、只读文件树代码查看（旧版本兼容单个 `index.html`）。
 - 持久侧边栏、路由级加载骨架、Home/最近项目预取和导航查询裁剪。
 - GitHub Actions CI：PostgreSQL 16 service + 迁移 + lint + typecheck + 单元/组件测试 + API/数据库集成测试 + 生产构建。
 - 生产 Dockerfile（Next.js standalone、非 root、健康检查）、自托管说明。
-- OpenSpec：现有 specs 已同步；`build-atoms-demo`、`add-version-history-and-code-view` 和 `add-react-project-generation` 均已完成并归档；`openspec validate --all --strict` 通过。
+- OpenSpec：历史 change 已归档，现有 specs 已同步；`add-vue-stack-support` 已实现（18/18 tasks）并通过 `openspec validate --strict`，主 specs 同步与归档待审阅后执行。
 - 自动化验证：131 个单元/组件测试（23 个测试文件）+ 5 个 API/数据库集成测试；lint、typecheck、test、integration、build 全部通过。
 
 ### 明确没做或暂缓

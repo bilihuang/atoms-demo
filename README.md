@@ -13,6 +13,7 @@
 - 代码仓库：<https://github.com/bilihuang/atoms-demo>
 - 线上 Demo：<https://atoms-demo-mu.vercel.app>
 - 线上验收生成的公开样例（React 工程）：<https://atoms-demo-mu.vercel.app/s/uBXt5T1vA1PewC5J>
+- 线上验收生成的公开样例（Vue 3 工程）：<https://atoms-demo-mu.vercel.app/s/8eo5773hCGmyXBIN>
 
 [![CI](https://github.com/bilihuang/atoms-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/bilihuang/atoms-demo/actions/workflows/ci.yml)
 
@@ -34,7 +35,7 @@
 
 ## 截图
 
-以下截图来自 2026-12-18 的线上验收（Vercel + Neon + 真实 DeepSeek），不是 Mock 模式。
+以下截图来自线上验收（Vercel + Neon + 真实 DeepSeek），不是 Mock 模式；Home/工作台/公开页为 2026-12-18，Vue 代码查看为 2026-12-21。
 
 | 项目工作台 | 公开分享页 |
 | --- | --- |
@@ -43,6 +44,10 @@
 React 工程与文件树（只读代码查看，默认打开 `src/App.tsx`）：
 
 ![React project and file tree](docs/screenshots/react-code.png)
+
+Vue 3 工程与文件树（只读代码查看，默认打开 `src/App.vue`，11 个项目文件）：
+
+![Vue project and file tree](docs/screenshots/vue-code.png)
 
 ## 快速体验
 
@@ -233,7 +238,7 @@ DeepSeek 通过 OpenAI 兼容的 Chat Completions 调用：规划、语义复核
 - [x] GitHub Actions CI：迁移 + lint + typecheck + 单元/组件测试 + 集成测试 + 生产构建
 - [x] `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm test:integration`、`pnpm build` 通过
 - [x] 生产 `Dockerfile` + `.dockerignore`（standalone、非 root、容器健康检查）
-- [x] OpenSpec 收尾：旧 change 归档；`add-version-history-and-code-view` 与 `add-react-project-generation` 已补录并归档；主 specs 同步并通过 `openspec validate --all --strict`
+- [x] OpenSpec：历史 change 已归档；`add-vue-stack-support` 已实现并通过 `openspec validate --strict`（18/18 tasks）；主 specs 同步与归档待审阅后执行
 - [x] 用 Chrome 实际走查：键盘新建、API 错误保留输入、失败后重试、停止生成、发布状态、公开页数据；Vue 预览新增/完成待办并整页刷新后数据仍在
 - [x] 安全自查：仓库无真实密钥/本机路径；密钥只在服务端环境变量；React/Vue 源文件与编译预览隔离；错误响应不泄露内部异常
 - [x] 推送到公开仓库 `bilihuang/atoms-demo`（默认分支 `master`）
@@ -450,10 +455,19 @@ CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类
 - 第一个公开访客新增「公开访客 React 待办」，刷新后仍在；第二个公开访客既看不到作者数据，也看不到第一个访客的数据。
 - 移动端 390px 下项目工作台的文件树与代码区域可用，无页面横向滚动；本地真实迭代 v2 与历史版本文件树读取通过。
 
+线上 Vue 工程验收记录（2026-12-21，Vercel + Neon + 真实 DeepSeek）：
+
+- Home 已显示 React / Vue 技术栈选择与「支持 React / Vue + TypeScript 工程」文案；项目状态与列表返回 `stack: "vue"`。
+- 新建输入「做一个简洁的 Vue 周计划待办应用，支持添加、完成、删除和按状态筛选，刷新后数据仍然保留，界面清爽、适合手机和桌面。」约 24.6 秒得到 Version 1，11 个项目文件，neve 规则/编译/语义复核通过（仅 2 条 nit）。
+- 线上 Chrome 中新增「线上验收 周计划待办」、标记完成并整页刷新，数据仍在；无角色 `alert`；代码查看显示 Vue 工程、11 个文件，默认打开 `src/App.vue`。
+- 发布 Version 1：<https://atoms-demo-mu.vercel.app/s/8eo5773hCGmyXBIN>（200，真实 Vue 应用可运行）。
+- 公开访客新增「公开访客 Vue 待办」并整页刷新后仍在；两个独立访客读取同一 KV key 互不可见。
+- Vercel 函数内完成 Vue SFC → Vite build → 内联 HTML；`outputFileTracingIncludes` 追踪的 Vue/Vite 编译器依赖生效。
+
 本次及此前浏览器走查（Chrome；功能路径使用 Mock 模式，另执行了上述真实模型 API 生成）记录：
 
 - React 多文件：Mock 与真实 DeepSeek 的 13/11 文件工程生成、文件树切换与复制、历史版本文件树读取、预览交互与刷新持久化
-- Vue 工程：Mock/真实 DeepSeek 的 Vue SFC 生成、Vite 编译、文件树、preview 新增/完成/整页刷新持久化、版本恢复与发布
+- Vue 工程：Mock 与真实 DeepSeek（本地 + 线上）的 Vue SFC 生成、Vite 编译、文件树、preview 新增/完成/整页刷新持久化、版本恢复与发布
 - standalone-only 运行（不依赖仓库根 `node_modules`）下 Mock 生成、React esbuild / Vue Vite 编译与预览成功
 - 390px 视口下文件树、代码区域可用，页面无横向滚动
 - 键盘提交空需求/有效需求；API 500 时输入保留并显示错误
@@ -472,7 +486,7 @@ CI 会在临时 PostgreSQL 16 服务上自动执行迁移，并运行 lint、类
 
 - **Vercel 默认域名访问**：当前网络无法直连 Vercel 默认域名（疑似地区性 DNS/网络限制），本次线上验收通过本地系统代理完成。评审或用户网络若同样受限，请配置代理，或使用自定义域名/自托管方案；应用代码本身不依赖该代理。
 - **真实 DeepSeek 已完成多次端到端冒烟（本地 + 线上，含单文件、React 多文件与 Vue SFC 版本）**：provider/编排另有假 fetch 与脚本化 provider 测试；复杂提示词的质量、耗时与失败率仍需更多回归。
-- **Vercel 函数时长**：本轮真实 React 生成线上约 24s；更复杂需求（多轮修复、长输出）可能接近或超过平台函数时长上限。Mock 模式没有该问题。
+- **Vercel 函数时长**：真实 React 与 Vue 生成线上均约 24s；更复杂需求（多轮修复、长输出）可能接近或超过平台函数时长上限。Mock 模式没有该问题。
 - **悬挂运行**：平台超时或进程被杀导致流请求消失时，run 可能停留在 running；当前没有后台清理/自动恢复机制。通过 request signal 的取消与客户端中止已经覆盖正常路径。
 - **React/Vue 工程边界**：固定 React/TypeScript + Vite（esbuild）或 Vue 3/TypeScript + Vite（`@vitejs/plugin-vue`）两套脚手架；React 只允许 React 依赖，Vue 只允许 `vue` 或相对模块，均不支持任意 npm 包、真实后端、在线编辑、Vue Router/Pinia 或多页面路由生成。技术栈在项目创建时固定，不可切换；代码查看只读。
 - **预览体积与运行时依赖**：React 19 生产运行时压缩后约 230KB，随每个版本的编译 HTML 保存在版本记录中；运行流依赖 esbuild 与 React/ReactDOM 客户端文件。Vue 运行流依赖 Vite、`@vitejs/plugin-vue`、`vue`、`@vue/compiler-sfc` 及其他 Vue 编译器包（以及 rolldown/lightningcss 等 Vite 运行时依赖）。构建配置通过 `outputFileTracingIncludes` 将这些文件纳入路由追踪，Vercel 和 standalone/Docker 都需要保留。

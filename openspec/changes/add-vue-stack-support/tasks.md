@@ -17,7 +17,7 @@
 
 - [x] 3.1 将 Vue、Vue 官方 Vite 插件与运行时 Vite 依赖加入项目依赖，并让 `compileProject` 按 stack 调度：React 走现有 esbuild，Vue 走编程式 Vite build + `@vitejs/plugin-vue`，输出内联 JS/CSS 的 HTML；验证：编译单元测试能编译包含 SFC、`<script setup>` 和 scoped CSS 的 Vue 工程。
 - [x] 3.2 将稳定错误映射为编译 QA 问题，覆盖模板语法、缺失导入和 SFC 解析错误；验证：编译失败单测与编排器修复路径测试。
-- [ ] 3.3 在 Next 配置中把 Vue/Vite 编译依赖纳入 server external 与 `/api/runs/**` 的函数追踪；验证：`pnpm build` 且 standalone 与 Vercel 运行路由中能找到依赖并成功编译 Vue。
+- [x] 3.3 在 Next 配置中把 Vue/Vite 编译依赖纳入 server external 与 `/api/runs/**` 的函数追踪；验证：`pnpm build` 且 standalone 与 Vercel 运行路由中能找到依赖并成功编译 Vue。
 
 ## 4. 提示词、QA 与 Mock
 
@@ -27,14 +27,14 @@
 ## 5. 代码查看与完整流程
 
 - [x] 5.1 CodeView 接收 `stack`：Vue 显示“Vue 工程”并默认打开 `src/App.vue`，React 保持 `src/App.tsx`，旧 HTML 回退 `index.html`；验证：组件测试覆盖三种显示与文件切换/复制。
-- [ ] 5.2 贯通 Vue 版本的创建、状态读取、历史版本、恢复与发布：版本仍存 `files + html`，恢复复制 Vue 源文件，发布页显示 Vue 编译结果；验证：集成测试与浏览器走查覆盖全流程及访客数据隔离。
+- [x] 5.2 贯通 Vue 版本的创建、状态读取、历史版本、恢复与发布：版本仍存 `files + html`，恢复复制 Vue 源文件，发布页显示 Vue 编译结果；验证：集成测试与浏览器走查覆盖全流程及访客数据隔离。
 
 ## 6. 回归、实现验收与文档
 
 - [x] 6.1 运行 `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm test:integration`、`pnpm build`，React 既有回归必须全部通过；验证：命令输出与 CI。
 - [x] 6.2 用真实 DeepSeek 生成一个 Vue 项目，验证预览可交互、`window.atoms.storage` 持久化、迭代、历史版本代码树、恢复为新版本和发布；再用 React 项目做回归；验证：本地与 Neon 记录、浏览器走查结果。
 - [x] 6.3 更新 README / 交付说明中的技术栈、Vue 限制和验证记录，不加入 Node.js 或其他技术栈内容；验证：文档只描述已交付的 Vue 范围，并与实际 UI/配置一致。
-- [ ] 6.4 将 `projects.stack` 迁移应用到测试库和 Neon，部署后验证生产构建追踪与 Vue 项目端到端成功；验证：线上服务端编译成功、公开页 200。
+- [x] 6.4 将 `projects.stack` 迁移应用到测试库和 Neon，部署后验证生产构建追踪与 Vue 项目端到端成功；验证：线上服务端编译成功、公开页 200。
 
 ## Workflow follow-up
 
